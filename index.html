@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tablet Math Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful and warm, a space adventure for young kids, big and friendly.
+   IDEA: a kid's tablet game cartridge: night sky, a rocket racing to a planet.
+   PICTURE: the giant equation card with the answer box, and Zip the mascot.
+   COLOUR and TYPE: deep night navy, mint/orange/grape/sky per operation, yellow stars; Fredoka.
+   LAYOUT: top bar, equation fills the middle, writing pad + stacked buttons below; stacks on phones. */
+:root{color-scheme:dark;--bg:#0B1026;--panel:#151B3B;--panel2:#252E63;--text:#fff;--muted:#A9B4E0;
+--yellow:#FFD23F;--green:#2EE6A8;--red:#FF5D73;--blue:#4CC9F0;--purple:#9B5DE5;--pink:#F15BB5;--orange:#FF9F1C;
+--ink:#2B2A7A;--paper:#F6F8FF;--line:#C9D0F0;--font:"Fredoka","Baloo 2","Nunito",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:linear-gradient(#080C20,#2D1B69);color:var(--text);font:600 17px/1.3 var(--font);
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+#sky{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.star{position:absolute;border-radius:50%;background:#fff;animation:tw 3s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+.planet{position:absolute;right:-12vh;bottom:-22vh;width:62vh;height:62vh;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#6F52CC,#5B3FB5 55%,#41298f)}
+.ring{position:absolute;right:-40vh;bottom:2vh;width:118vh;height:22vh;border:4px solid var(--yellow);border-radius:50%;
+  border-bottom-color:transparent;border-left-color:transparent;transform:rotate(-8deg);opacity:.9}
+.moon{position:absolute;left:7vw;top:9vh;width:9vh;height:9vh;border-radius:50%;background:#E8ECFF;
+  box-shadow:inset -1.6vh -1vh 0 #C9D0F0}
+.screen{position:fixed;inset:0;display:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.screen.on{display:grid}
+.card{background:var(--panel);border:3px solid var(--purple);border-radius:30px;box-shadow:6px 10px 0 #050816;
+  padding:clamp(16px,3vw,34px) clamp(18px,4vw,48px);text-align:center;position:relative;z-index:1}
+body[data-screen=game] .moon{display:none}
+/* welcome */
+#welcome,#result{place-items:center}
+.brand{color:var(--muted);font-size:15px;letter-spacing:.02em;margin-bottom:2px}
+h1{margin:0;font-size:clamp(46px,9vw,88px);line-height:1.05;font-weight:700}
+h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.sub{margin:6px 0 18px;font-size:clamp(17px,2.4vw,22px)}
+.tip{color:var(--muted);font-size:14px;margin:14px 0 0;font-weight:500}
+.side-zip{position:absolute;left:calc(-1 * clamp(110px,16vw,190px));bottom:6px;width:clamp(90px,13vw,160px)}
+@media(max-width:760px){.side-zip{position:static;width:96px;margin:0 auto 6px}}
+.bubble{position:fixed;bottom:-80px;display:grid;place-items:center;border-radius:50%;border:3px solid var(--c);
+  background:color-mix(in srgb,var(--c) 45%,var(--bg));color:#fff;font-weight:700;pointer-events:none;
+  animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(calc(-100vh - 160px)) translateX(14px)}}
+/* pill buttons */
+.pill{border:0;border-radius:999px;background:var(--c);color:#0B1026;font-weight:700;padding:.45em 1.5em;
+  box-shadow:0 .18em 0 color-mix(in srgb,var(--c) 62%,#000);position:relative;transition:transform .06s,box-shadow .06s;
+  background-image:linear-gradient(rgba(255,255,255,.32) 0 42%,transparent 42%)}
+.pill:active{transform:translateY(.16em);box-shadow:0 .02em 0 color-mix(in srgb,var(--c) 62%,#000)}
+.big{font-size:clamp(30px,5vw,44px);min-height:64px}
+/* game */
+#game{grid-template-rows:auto minmax(0,1fr) auto auto;gap:clamp(6px,1.2vh,12px)}
+.top{display:flex;align-items:center;gap:10px}
+.where{display:grid;font-size:clamp(14px,1.9vw,19px);white-space:nowrap}
+.where b{color:var(--muted);font-weight:600}
+.track{flex:1;position:relative;height:44px;min-width:90px}
+.track .rail,.track .fill{position:absolute;left:16px;right:30px;top:50%;height:8px;margin-top:-4px;border-radius:9px;background:var(--panel2)}
+.track .fill{right:auto;width:0;background:var(--green);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.dot{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--panel2)}
+.dot.done{background:var(--green)}.dot.now{background:var(--panel);box-shadow:0 0 0 2px var(--blue)}
+.goal{position:absolute;right:8px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:var(--purple);
+  box-shadow:0 0 0 2px transparent}
+.goal::after{content:"";position:absolute;left:-9px;right:-9px;top:7px;height:6px;border:2px solid var(--pink);border-radius:50%}
+.goal.won{background:var(--yellow)}
+.rocket{position:absolute;top:50%;width:46px;height:26px;margin:-13px 0 0 -6px;transition:left .9s cubic-bezier(.2,.8,.2,1)}
+.rocket .flame{animation:fl .12s steps(2) infinite}
+@keyframes fl{50%{transform:scaleX(.7)}}
+.badge{background:var(--panel2);padding:4px 12px;border-radius:8px;font-size:clamp(15px,2vw,21px);white-space:nowrap}
+#timer{color:var(--blue)}#timer.paused{color:var(--muted)}#score{color:var(--yellow)}
+.icon{border:0;background:var(--panel2);border-radius:10px;width:40px;height:36px;display:grid;place-items:center;padding:0}
+.qcard{position:relative;container-type:size;background:var(--panel);border:4px solid var(--op,var(--green));border-radius:28px;
+  box-shadow:3px 8px 0 #070B1F;overflow:hidden}
+.qcard::before{content:"";position:absolute;inset:10px 12px 58%;border-radius:20px;background:rgba(255,255,255,.04)}
+.eq{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:.28em;
+  font-size:min(52cqh,10.5cqw);font-weight:700;line-height:1}
+.eq .n{text-shadow:.04em .06em 0 #070B1F}.eq .eqs{color:var(--muted)}
+.eq .op{width:.92em;height:.92em;border-radius:50%;background:var(--op);color:var(--bg);display:grid;place-items:center;
+  font-size:1em;box-shadow:0 .05em 0 color-mix(in srgb,var(--op) 55%,#000);
+  background-image:radial-gradient(circle at 34% 28%,rgba(255,255,255,.45) 0 14%,transparent 15%)}
+.eq .op i{font-style:normal;font-size:.72em;transform:translateY(-.04em)}
+.box{min-width:2.1em;padding:.1em .22em;border:.045em dashed var(--yellow);border-radius:.22em;background:#0E1330;
+  color:var(--yellow);text-align:center}
+.box.live{border-style:solid;border-color:var(--blue);color:#fff}
+.box.right{border-style:solid;border-color:var(--green);background:var(--green);color:var(--bg)}
+.box.wrong{border-style:solid;border-color:var(--red);color:var(--red)}
+.eq.in{animation:slide .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide{from{transform:translateX(22%);opacity:.2}}
+.eq.shake{animation:shake .3s}
+@keyframes shake{20%{transform:translateX(10px)}40%{transform:translateX(-14px)}60%{transform:translateX(9px)}80%{transform:translateX(-5px)}}
+.count{position:absolute;inset:0;display:none;place-items:center}
+.count.on{display:grid}
+.count div{width:min(80cqh,44cqw);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:var(--bg);
+  font-size:min(48cqh,26cqw);font-weight:700;background:var(--c);box-shadow:0 .05em 0 color-mix(in srgb,var(--c) 55%,#000);
+  animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.count div.go{font-size:min(30cqh,16cqw)}
+@keyframes pop{from{transform:scale(.4)}}
+.say{display:flex;align-items:center;gap:12px;min-height:58px}
+.say .zip{width:58px;flex:none}
+#feedback{margin:0;font-size:clamp(16px,2.2vw,22px);color:var(--muted)}
+#feedback.good{color:var(--green)}#feedback.bad{color:var(--yellow)}#feedback.info{color:var(--blue)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) clamp(112px,17vw,200px);gap:10px;height:clamp(150px,36dvh,360px)}
+.padwrap{position:relative;border:4px solid var(--blue);border-radius:14px;background:var(--paper);overflow:hidden;transition:border-color .2s}
+.padwrap.flash{border-color:var(--pink)}
+#pad{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.btns{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:8px}
+.btns .pill{font-size:clamp(20px,2.8vw,30px);padding:0 .4em;border-radius:22px}
+@media(max-width:600px){
+  .top{flex-wrap:wrap;gap:6px}.track{order:5;flex-basis:100%;height:36px}
+  .work{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 54px;height:44dvh}
+  .btns{grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .say{min-height:46px}.say .zip{width:44px}
+  .eq{font-size:min(44cqh,13cqw);gap:.2em}
+}
+/* result */
+.stars{display:flex;justify-content:center;gap:clamp(2px,1vw,8px);margin-bottom:6px}
+.stars svg{width:clamp(22px,4.2vw,40px)}
+#headline{color:var(--yellow);font-size:clamp(24px,4vw,34px);margin:2px 0}
+#final{font-size:clamp(40px,8vw,64px);font-weight:700;line-height:1.05}
+#timeLine{color:var(--blue);margin:4px 0 10px;font-size:clamp(15px,2vw,19px)}
+.review{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:2px 34px;text-align:left;
+  font-size:clamp(14px,1.9vw,18px);margin-bottom:14px;font-weight:500}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="sky"><div class="moon"></div><div class="planet"></div><div class="ring"></div></div>
+
+<section id="welcome" class="screen on" aria-label="Start">
+  <div class="card">
+    <div class="zip side-zip" id="zipWelcome"></div>
+    <div class="brand">Tablet Math</div>
+    <h1 id="title" aria-label="Math Quiz"></h1>
+    <p class="sub">A little math magic is ready!</p>
+    <button class="pill big" style="--c:var(--green)" id="startBtn">Start</button>
+    <p class="tip">Write answers with your finger, pen or mouse. Turn the sound on!</p>
+  </div>
+</section>
+
+<section id="game" class="screen" aria-label="Quiz">
+  <header class="top">
+    <div class="where"><b id="qnum">Question 1 of 10</b><span id="level" style="color:var(--green)">Level: Easy</span></div>
+    <div class="track" id="track" aria-hidden="true"></div>
+    <div class="badge" id="timer">Time 0:00</div>
+    <div class="badge" id="score">★ 0 / 10</div>
+    <button class="icon" id="mute" aria-label="Sound on or off"></button>
+  </header>
+  <div class="qcard" id="qcard"><div class="eq" id="eq"></div><div class="count" id="count"></div></div>
+  <div class="say"><div class="zip" id="zipGame"></div><p id="feedback" aria-live="polite"></p></div>
+  <div class="work">
+    <div class="padwrap" id="padwrap"><canvas id="pad" aria-label="Writing pad"></canvas></div>
+    <div class="btns">
+      <button class="pill" style="--c:var(--green)" id="checkBtn">Check</button>
+      <button class="pill" style="--c:var(--purple)" id="hintBtn">Hint</button>
+      <button class="pill" style="--c:var(--pink)" id="clearBtn">Clear</button>
+    </div>
+  </div>
+</section>
+
+<section id="result" class="screen" aria-label="Results">
+  <div class="card" style="border-color:var(--yellow)">
+    <div class="zip side-zip" id="zipResult"></div>
+    <div class="stars" id="stars"></div>
+    <div id="headline"></div>
+    <div id="final"></div>
+    <div id="timeLine"></div>
+    <div class="review" id="review"></div>
+    <button class="pill big" style="--c:var(--green)" id="againBtn">Play again</button>
+  </div>
+</section>
+<canvas id="confetti"></canvas>
+
+<script>
+// ---------------------------------------------------------------------------
+// Handwriting digit reader: a port of the "$P point-cloud" reader in Tab.py.
+// Each digit the child draws is compared with example digits drawn in several
+// styles. It does not care about stroke order, direction or size.
+// ---------------------------------------------------------------------------
+const DIGIT_EXAMPLES = [[0,[[[30.0,1.0],[38.65,3.4],[46.46,10.36],[52.65,21.2],[56.63,34.86],[58.0,50.0],[56.63,65.14],[52.65,78.8],[46.46,89.64],[38.65,96.6],[30.0,99.0],[21.35,96.6],[13.54,89.64],[7.35,78.8],[3.37,65.14],[2.0,50.0],[3.37,34.86],[7.35,21.2],[13.54,10.36],[21.35,3.4],[30.0,1.0]]]],[0,[[[26.53,1.74],[32.61,1.42],[38.45,5.59],[43.51,13.87],[47.32,25.5],[49.53,39.39],[49.92,54.27],[48.48,68.75],[45.32,81.5],[40.75,91.33],[35.18,97.33],[29.13,98.95],[23.16,96.04],[17.82,88.87],[13.62,78.11],[10.93,64.73],[10.0,50.0],[10.93,35.27],[13.62,21.89],[17.82,11.13],[23.16,3.96]]]],[0,[[[40.26,10.53],[48.47,16.9],[54.87,26.51],[58.84,38.42],[59.98,51.47],[58.19,64.36],[53.64,75.86],[46.78,84.82],[38.27,90.37],[28.95,91.97],[19.74,89.47],[11.53,83.1],[5.13,73.49],[1.16,61.58],[0.02,48.53],[1.81,35.64],[6.36,24.14],[13.22,15.18],[21.73,9.63],[31.05,8.03],[40.26,10.53]]]],[1,[[[30,0],[30,100]]]],[1,[[[14,22],[32,0],[32,100]]]],[1,[[[14,22],[32,0],[32,100]],[[12,100],[52,100]]]],[1,[[[16,18],[32,0]],[[32,0],[32,100]]]],[2,[[[5.57,19.11],[8.16,13.89],[11.85,9.39],[16.44,5.81],[21.72,3.35],[27.41,2.13],[33.23,2.2],[38.89,3.57],[44.11,6.16],[48.61,9.85],[52.19,14.44],[54.65,19.72],[55.87,25.41],[55.8,31.23],[54.43,36.89],[4,100],[58,100]]]],[2,[[[3.41,24.79],[4.99,18.69],[7.69,13.1],[11.39,8.26],[15.92,4.4],[21.08,1.68],[26.64,0.23],[32.35,0.11],[37.96,1.33],[43.21,3.83],[47.87,7.51],[51.72,12.19],[54.61,17.66],[56.4,23.69],[57.0,30.0],[50,58],[4,100],[58,98]]]],[2,[[[9.22,14.0],[12.41,9.68],[16.48,6.17],[21.23,3.66],[26.42,2.27],[31.79,2.07],[37.07,3.07],[42.0,5.22],[46.32,8.41],[49.83,12.48],[52.34,17.23],[53.73,22.42],[53.93,27.79],[52.93,33.07],[50.78,38.0],[10,88],[4,100],[20,92],[40,96],[58,100]]]],[3,[[[5.45,17.79],[9.05,11.27],[14.48,6.17],[21.21,2.98],[28.6,2.01],[35.93,3.35],[42.49,6.87],[47.66,12.23],[50.93,18.93],[52.0,26.3],[50.75,33.64],[47.31,40.25],[42.01,45.49],[35.36,48.84],[28.0,50.0],[28.0,48.0],[36.59,49.25],[44.34,52.89],[50.53,58.56],[54.54,65.72],[56.0,73.68],[54.76,81.66],[50.94,88.91],[44.91,94.73],[37.25,98.54],[28.7,99.99],[20.08,98.94],[12.23,95.48],[5.89,89.96],[1.69,82.89]]]],[3,[[[4,0],[56,0],[24,40],[18.42,41.81],[27.65,40.0],[36.92,41.56],[45.18,46.31],[51.52,53.72],[55.22,62.96],[55.86,72.99],[53.38,82.68],[48.04,90.95],[40.46,96.86],[31.48,99.77],[22.11,99.33],[13.4,95.6],[6.33,89.0],[1.69,80.26]]]],[3,[[[2.39,20.66],[5.01,13.32],[9.85,7.1],[16.43,2.61],[24.12,0.28],[32.2,0.33],[39.86,2.75],[46.38,7.32],[51.14,13.59],[53.66,20.97],[53.71,28.73],[51.28,36.13],[46.61,42.46],[40.15,47.1],[32.51,49.62],[33.21,48.39],[41.35,50.72],[48.41,54.94],[53.79,60.72],[57.07,67.58],[57.98,74.97],[56.44,82.28],[52.57,88.91],[46.7,94.33],[39.31,98.08],[30.99,99.87],[22.42,99.55],[14.31,97.14],[7.32,92.84],[2.02,87.0]]]],[4,[[[40,0],[2,68],[60,68]],[[44,30],[44,100]]]],[4,[[[40,0],[2,68],[60,68]],[[44,0],[44,100]]]],[4,[[[8,0],[4,60],[60,60]],[[46,0],[46,100]]]],[4,[[[44,100],[44,0],[2,68],[60,68]]]],[4,[[[10,0],[6,56],[50,56]],[[48,10],[48,100]]]],[5,[[[10,0],[10,46],[11.94,45.43],[20.25,41.17],[29.4,40.04],[38.39,42.14],[46.26,47.26],[52.16,54.84],[55.44,64.06],[55.76,73.92],[53.07,83.35],[47.68,91.35],[40.15,97.03],[31.31,99.79],[22.11,99.33],[13.55,95.7],[6.55,89.28]],[[10,0],[56,0]]]],[5,[[[56,0],[10,0],[10,46],[11.94,45.43],[20.25,41.17],[29.4,40.04],[38.39,42.14],[46.26,47.26],[52.16,54.84],[55.44,64.06],[55.76,73.92],[53.07,83.35],[47.68,91.35],[40.15,97.03],[31.31,99.79],[22.11,99.33],[13.55,95.7],[6.55,89.28]]]],[5,[[[12,2],[8,44],[11.29,45.02],[18.2,40.21],[26.06,38.08],[34.1,38.84],[41.56,42.4],[47.71,48.43],[51.96,56.35],[53.9,65.39],[53.35,74.68],[50.35,83.32],[45.2,90.49],[38.4,95.5],[30.59,97.85],[22.53,97.33],[15.0,93.98]],[[14,0],[54,4]]]],[6,[[[52,4],[30,8],[14,24],[6,50],[8,76],[20,96],[36,100],[52,90],[58,72],[50,56],[32,50],[14,58],[7,72]]]],[6,[[[46,0],[24,20],[8,50],[6,76],[6.0,76.0],[8.57,65.59],[15.79,57.24],[26.21,52.6],[37.79,52.6],[48.21,57.24],[55.43,65.59],[58.0,76.0],[55.43,86.41],[48.21,94.76],[37.79,99.4],[26.21,99.4],[15.79,94.76],[8.57,86.41],[6.0,76.0]]]],[6,[[[56,10],[38,0],[16,12],[6,40],[6,70],[6.0,76.0],[8.12,66.13],[14.12,58.01],[22.93,53.07],[32.98,52.19],[42.51,55.52],[49.83,62.48],[53.64,71.83],[53.26,81.92],[48.76,90.96],[40.95,97.36],[31.2,99.97],[21.23,98.34],[12.82,92.76],[7.45,84.21]]]],[7,[[[4,2],[56,2],[22,100]]]],[7,[[[4,2],[56,2],[22,100]],[[16,52],[50,52]]]],[7,[[[4,12],[4,2],[56,2],[40,40],[30,100]]]],[7,[[[4,2],[56,2]],[[56,2],[30,60],[24,100]]]],[8,[[[50,14],[30,2],[10,12],[12,32],[30,48],[50,62],[54,84],[32,100],[8,88],[8,68],[30,48],[48,32],[50,14]]]],[8,[[[30.0,1.0],[38.42,2.75],[45.56,7.74],[50.33,15.2],[52.0,24.0],[50.33,32.8],[45.56,40.26],[38.42,45.25],[30.0,47.0],[21.58,45.25],[14.44,40.26],[9.67,32.8],[8.0,24.0],[9.67,15.2],[14.44,7.74],[21.58,2.75],[30.0,1.0]],[[30.0,48.0],[40.33,49.98],[49.09,55.62],[54.94,64.05],[57.0,74.0],[54.94,83.95],[49.09,92.38],[40.33,98.02],[30.0,100.0],[19.67,98.02],[10.91,92.38],[5.06,83.95],[3.0,74.0],[5.06,64.05],[10.91,55.62],[19.67,49.98],[30.0,48.0]]]],[8,[[[10,14],[30,2],[50,14],[48,32],[30,48],[10,62],[6,84],[28,100],[52,88],[52,68],[30,48],[12,32],[10,14]]]],[9,[[[56.0,26.0],[54.02,35.18],[48.38,42.97],[39.95,48.17],[30.0,50.0],[20.05,48.17],[11.62,42.97],[5.98,35.18],[4.0,26.0],[5.98,16.82],[11.62,9.03],[20.05,3.83],[30.0,2.0],[39.95,3.83],[48.38,9.03],[54.02,16.82],[56.0,26.0]],[[56,26],[54,100]]]],[9,[[[54,12],[34,2],[10,10],[4,28],[16,46],[36,48],[54,34],[56,20],[54,60],[50,100]]]],[9,[[[54,12],[34,2],[10,10],[4,28],[16,46],[36,48],[54,34],[56,20],[54,70],[40,96],[20,100]]]],[9,[[[50.55,17.79],[51.98,27.05],[49.75,36.14],[44.21,43.69],[36.21,48.55],[26.95,49.98],[17.86,47.75],[10.31,42.21],[5.45,34.21],[4.02,24.95],[6.25,15.86],[11.79,8.31],[19.79,3.45],[29.05,2.02],[38.14,4.25],[45.69,9.79],[50.55,17.79],[50,60],[40,100]]]]];
+
+const Reader = (() => {
+  const POINTS = 32;
+
+  function normalise(strokes) {
+    const n = POINTS;
+    const segments = [];
+    let total = 0;
+    for (const s of strokes) {
+      for (let i = 0; i + 1 < s.length; i++) {
+        const [x1, y1] = s[i], [x2, y2] = s[i + 1];
+        const length = Math.hypot(x2 - x1, y2 - y1);
+        segments.push([x1, y1, x2, y2, length]);
+        total += length;
+      }
+    }
+    if (total <= 0) {
+      const pts = strokes.flat();
+      const p = pts.length ? pts[0] : [0, 0];
+      return Array.from({ length: n }, () => [p[0], p[1]]);
+    }
+    const step = total / (n - 1);
+    const points = [[segments[0][0], segments[0][1]]];
+    let carried = 0;
+    for (const [x1, y1, x2, y2, length] of segments) {
+      if (length === 0) continue;
+      let pos = step - carried;
+      while (pos <= length + 1e-9 && points.length < n) {
+        const t = pos / length;
+        points.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
+        pos += step;
+      }
+      carried = length - (pos - step);
+    }
+    const last = segments[segments.length - 1];
+    while (points.length < n) points.push([last[2], last[3]]);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sx = 0, sy = 0;
+    for (const [x, y] of points) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      sx += x; sy += y;
+    }
+    const size = Math.max(maxX - minX, maxY - minY) || 1;
+    const cx = sx / n, cy = sy / n;
+    return points.map(([x, y]) => [(x - cx) / size, (y - cy) / size]);
+  }
+
+  function cloudDistance(a, b, start, limit) {
+    const n = a.length;
+    const free = Array.from({ length: n }, (_, i) => i);
+    let total = 0;
+    let i = start;
+    for (let k = 0; k < n; k++) {
+      const ax = a[i][0], ay = a[i][1];
+      let best = 1e9, bestIdx = 0;
+      for (let idx = 0; idx < free.length; idx++) {
+        const p = b[free[idx]];
+        const dx = ax - p[0], dy = ay - p[1];
+        const d = dx * dx + dy * dy;
+        if (d < best) { best = d; bestIdx = idx; }
+      }
+      free[bestIdx] = free[free.length - 1];
+      free.pop();
+      total += (1 - k / n) * Math.sqrt(best);
+      if (total >= limit) return total;
+      i = (i + 1) % n;
+    }
+    return total;
+  }
+
+  function match(cloud, template, limit) {
+    const n = cloud.length;
+    const step = Math.max(1, Math.floor(Math.sqrt(n)));
+    let best = limit;
+    for (let start = 0; start < n; start += step) {
+      best = Math.min(best, cloudDistance(cloud, template, start, best));
+      best = Math.min(best, cloudDistance(template, cloud, start, best));
+    }
+    return best;
+  }
+
+  // Each example also gets a forward and a backward leaning copy.
+  const templates = [];
+  for (const [digit, strokes] of DIGIT_EXAMPLES) {
+    for (const lean of [0, 0.22, -0.18]) {
+      const bent = strokes.map(s => s.map(([x, y]) => [x + lean * (50 - y), y]));
+      templates.push([digit, normalise(bent)]);
+    }
+  }
+
+  function box(strokes) {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const s of strokes) for (const [x, y] of s) {
+      if (x < x1) x1 = x; if (y < y1) y1 = y; if (x > x2) x2 = x; if (y > y2) y2 = y;
+    }
+    return [x1, y1, x2, y2];
+  }
+
+  function rankDigit(strokes) {
+    const cloud = normalise(strokes);
+    const best = Array(10).fill(1e9);
+    for (const [digit, t] of templates) best[digit] = Math.min(best[digit], match(cloud, t, best[digit]));
+    const [x1, y1, x2, y2] = box(strokes);
+    const w = x2 - x1, h = y2 - y1;
+    if (h > 0 && w / h < 0.22) best[1] *= 0.7;        // tall thin mark: a 1
+    else if (h > 0 && w / h > 0.5) best[1] *= 1.6;    // wide mark: not a 1
+    return best.map((d, digit) => [d, digit]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
+
+  // Split the strokes into separate digits, left to right.
+  function groupDigits(input) {
+    const strokes = input.filter(s => s.length);
+    if (!strokes.length) return [];
+    const boxes = strokes.map(s => box([s]));
+    const tall = Math.max(...boxes.map(b => b[3] - b[1])) || 1;
+    const kept = strokes.filter((s, i) =>
+      Math.max(boxes[i][2] - boxes[i][0], boxes[i][3] - boxes[i][1]) >= tall * 0.12);
+    const groups = (kept.length ? kept : strokes).map(s => [s]);
+
+    const sample = g => g.flatMap(s => s.filter((_, i) => i % 2 === 0).concat([s[s.length - 1]]));
+    function touching(ga, gb) {
+      const reach = (tall * 0.12) ** 2;
+      const pa = sample(ga), pb = sample(gb);
+      for (const [ax, ay] of pa) for (const [bx, by] of pb)
+        if ((ax - bx) ** 2 + (ay - by) ** 2 < reach) return true;
+      return false;
+    }
+    function belongs(ga, gb) {
+      const a = box(ga), b = box(gb);
+      const wa = a[2] - a[0], wb = b[2] - b[0];
+      const [narrow, wide] = wa <= wb ? [a, b] : [b, a];
+      const nw = narrow[2] - narrow[0], ww = wide[2] - wide[0];
+      const centre = (narrow[0] + narrow[2]) / 2;
+      const inside = wide[0] + ww * 0.12 <= centre && centre <= wide[2] - ww * 0.12;
+      if (inside) return true;
+      if (nw < tall * 0.12) {           // a thin upright line, like a 1 or a stem
+        const nearEdge = wide[0] - ww * 0.1 <= centre && centre <= wide[2] + ww * 0.1;
+        return nearEdge && touching(ga, gb);
+      }
+      const overlap = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+      if (overlap > nw * 0.45) return true;
+      return overlap > -tall * 0.05 && touching(ga, gb);
+    }
+    let merged = true;
+    while (merged && groups.length > 1) {
+      merged = false;
+      outer: for (let i = 0; i < groups.length; i++) {
+        for (let j = i + 1; j < groups.length; j++) {
+          if (belongs(groups[i], groups[j])) {
+            groups[i] = groups[i].concat(groups.splice(j, 1)[0]);
+            merged = true;
+            break outer;
+          }
+        }
+      }
+    }
+    groups.sort((ga, gb) => box(ga)[0] - box(gb)[0]);
+    return groups;
+  }
+
+  // Read the number; remembers digits already read so only changed ones are re-read.
+  function read(strokes, cache) {
+    const groups = groupDigits(strokes);
+    if (!groups.length || groups.length > 4) return "";
+    let out = "";
+    for (const g of groups) {
+      const key = JSON.stringify(g.map(s => [s.length, s[0], s[s.length - 1]]).sort());
+      let digit = cache ? cache.get(key) : undefined;
+      if (digit === undefined) {
+        digit = rankDigit(g)[0][1];
+        if (cache) cache.set(key, digit);
+      }
+      out += digit;
+    }
+    return out;
+  }
+
+  // Scribble to erase: lots of big back-and-forth turns in one stroke.
+  function countTurns(values, amount) {
+    let turns = 0, direction = 0, high = values[0], low = values[0];
+    for (const v of values) {
+      if (direction === 0) {
+        high = Math.max(high, v); low = Math.min(low, v);
+        if (high - v > amount) { direction = -1; low = v; }
+        else if (v - low > amount) { direction = 1; high = v; }
+      } else if (direction === 1) {
+        if (v > high) high = v;
+        else if (high - v > amount) { turns++; direction = -1; low = v; }
+      } else {
+        if (v < low) low = v;
+        else if (v - low > amount) { turns++; direction = 1; high = v; }
+      }
+    }
+    return turns;
+  }
+  function isScribble(stroke, needed = 5) {
+    if (stroke.length < 12) return false;
+    const xs = stroke.map(p => p[0]), ys = stroke.map(p => p[1]);
+    const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    let best = 0;
+    for (const values of [xs, ys]) {
+      const span = Math.max(...values) - Math.min(...values);
+      best = Math.max(best, countTurns(values, Math.max(8, span * 0.3, size * 0.2)));
+    }
+    return best >= needed;
+  }
+
+  return { read, rankDigit, groupDigits, isScribble, examples: DIGIT_EXAMPLES };
+})();
+if (typeof module !== "undefined") module.exports = Reader;
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const C = {bg:"#0B1026",panel:"#151B3B",yellow:"#FFD23F",green:"#2EE6A8",red:"#FF5D73",blue:"#4CC9F0",
+  purple:"#9B5DE5",pink:"#F15BB5",orange:"#FF9F1C",ink:"#2B2A7A",paper:"#F6F8FF",line:"#C9D0F0",muted:"#A9B4E0"};
+const OP_COLOR = {"+":C.green,"−":C.orange,"×":C.purple,"÷":C.blue};
+const QUESTION_COUNT = 10, MAX_NUMBER = 100;
+const KEEP_CORRECT_INK = true, STITCH_MS = 200;
+const LEVELS = [
+  {last:3, name:"Easy", color:C.green, add:[5,30], sub:[5,30], mul:[[2,8],[2,8]], div:[[2,8],[2,8]]},
+  {last:6, name:"Medium", color:C.blue, add:[20,80], sub:[20,99], mul:[[4,12],[4,12]], div:[[3,12],[3,12]]},
+  {last:8, name:"Hard", color:C.orange, add:[40,99], sub:[50,100], mul:[[6,15],[6,12]], div:[[6,12],[6,12]]},
+  {last:10, name:"Very hard", color:C.red, add:[30,99], sub:[60,100], mul:[[7,14],[7,12]], div:[[7,12],[7,12]]},
+];
+const CORRECT = ["Correct! Brilliant work!","Yes! You nailed it!","Awesome! That's right!","Boom! Spot on!"];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- sky, bubbles, title ---------- */
+const sky = $("sky");
+for (let i = 0; i < 60; i++) {
+  const s = document.createElement("div"); s.className = "star";
+  const r = pick([1, 1, 1.5, 2]);
+  Object.assign(s.style, {left: rnd(0, 100) + "%", top: rnd(0, 100) + "%", width: r * 2 + "px", height: r * 2 + "px",
+    animationDelay: rnd(0, 3) + "s", background: pick(["#fff", "#BFD0FF", "#FFE9A8"])});
+  sky.appendChild(s);
+}
+[["+",C.green],["−",C.orange],["×",C.purple],["÷",C.blue],["=",C.pink],["+",C.yellow],["×",C.red]].forEach(([sym, c], i) => {
+  const b = document.createElement("div"); b.className = "bubble"; b.textContent = sym;
+  const r = 16 + (i % 3) * 7;
+  Object.assign(b.style, {"--c": c, width: r * 2 + "px", height: r * 2 + "px", fontSize: r * 1.1 + "px",
+    left: (Math.random() < .5 ? rnd(2, 14) : rnd(86, 96)) + "%", animationDuration: rnd(11, 19) + "s",
+    animationDelay: -rnd(0, 18) + "s"});
+  $("welcome").appendChild(b);
+});
+const palette = [C.yellow, C.pink, C.blue, C.green, null, C.orange, C.purple, C.red, C.green];
+$("title").innerHTML = [..."Math Quiz"].map((ch, i) => ch === " " ? "&nbsp;"
+  : `<span style="color:${palette[i]};animation-delay:${i * .12}s">${ch}</span>`).join("");
+
+/* ---------- Zip the mascot ---------- */
+function zipSVG(mood) {
+  const D = "#1B1B3A";
+  const eye = side => {
+    const ex = side * 18, ey = -4;
+    if (mood === "cheer") return `<path d="M${ex - 12} ${ey + 3} Q${ex} ${ey - 10} ${ex + 12} ${ey + 3}" fill="none" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>`;
+    return `<circle cx="${ex}" cy="${ey}" r="12" fill="#fff" stroke="${D}" stroke-width="1.5"/><circle class="pupil" cx="${ex}" cy="${ey}" r="6.5" fill="${D}"/>`;
+  };
+  const mouth = {
+    cheer: `<path d="M-17 5 L17 5 Q17 31 0 31 Q-17 31 -17 5Z" fill="${D}"/><ellipse cx="0" cy="24.5" rx="7" ry="5.5" fill="#FF6F91"/>`,
+    oops: `<path d="M-9 32 Q0 24 9 32" fill="none" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>`,
+    think: `<ellipse cx="0.5" cy="22" rx="4.5" ry="5" fill="${D}"/>`,
+    happy: `<path d="M-13 12 Q0 26 13 12" fill="none" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>`,
+  }[mood] || "";
+  return `<svg viewBox="-62 -76 124 132" data-mood="${mood}">
+    <g stroke="#E3A91A" stroke-width="3"><line x1="-15" y1="-43" x2="-27.5" y2="-66"/><line x1="15" y1="-43" x2="27.5" y2="-66"/></g>
+    <circle cx="-27.5" cy="-66" r="6.5" fill="${C.red}"/><circle cx="27.5" cy="-66" r="6.5" fill="${C.green}"/>
+    <ellipse cx="-21" cy="48.5" rx="12" ry="6.5" fill="${C.orange}"/><ellipse cx="21" cy="48.5" rx="12" ry="6.5" fill="${C.orange}"/>
+    <circle r="50" fill="#FFD23F" stroke="#E3A91A" stroke-width="2.5"/>
+    <ellipse cx="-23.7" cy="-30.7" rx="11.2" ry="8.2" fill="#FFE98A"/>
+    <ellipse cx="-31" cy="15.5" rx="8.5" ry="5.5" fill="#FF8FAB"/><ellipse cx="31" cy="15.5" rx="8.5" ry="5.5" fill="#FF8FAB"/>
+    <g class="eyes" style="transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite">${eye(-1)}${eye(1)}</g>
+    ${mouth}${mood === "oops" ? `<ellipse cx="41" cy="-20" rx="5" ry="10" fill="${C.blue}"/>` : ""}</svg>`;
+}
+const blinkCss = document.createElement("style");
+blinkCss.textContent = "@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}";
+document.head.appendChild(blinkCss);
+function setZip(id, mood) { const el = $(id); if (el.dataset.mood !== mood) { el.dataset.mood = mood; el.innerHTML = zipSVG(mood); } }
+setZip("zipWelcome", "happy"); setZip("zipGame", "think"); setZip("zipResult", "cheer");
+document.addEventListener("pointermove", e => {
+  for (const id of ["zipWelcome", "zipGame", "zipResult"]) {
+    const el = $(id); if (!el.offsetParent) continue;
+    const mood = el.dataset.mood; if (mood !== "happy" && mood !== "oops") continue;
+    const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 220) * 5;
+    el.querySelectorAll(".pupil").forEach(p => p.setAttribute("transform", `translate(${dx / d * k} ${dy / d * k})`));
+  }
+});
+
+/* ---------- voice ---------- */
+const Voice = {
+  on: true, voice: null,
+  choose() {
+    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    this.voice = vs.find(v => /female|samantha|zira|google us english|aria|jenny/i.test(v.name)) || vs[0] || null;
+  },
+  say(text, interrupt = true) {
+    if (!this.on || !("speechSynthesis" in window)) return;
+    try {
+      if (interrupt) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = .95; u.pitch = 1.15; if (this.voice) u.voice = this.voice;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  },
+};
+if ("speechSynthesis" in window) { Voice.choose(); speechSynthesis.onvoiceschanged = () => Voice.choose(); }
+const SPEAKER = on => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9l5 6M21 9l-5 6"/>'}</svg>`;
+$("mute").innerHTML = SPEAKER(true);
+$("mute").onclick = () => { Voice.on = !Voice.on; if (!Voice.on) try { speechSynthesis.cancel(); } catch (e) {} $("mute").innerHTML = SPEAKER(Voice.on); };
+
+/* ---------- confetti ---------- */
+const cv = $("confetti"), cx = cv.getContext("2d");
+let parts = [], confettiOn = false;
+function sizeConfetti() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
+function spawn(x, y, vx, vy, life) { parts.push({x, y, vx, vy, life, s: rnd(5, 10), c: pick([C.yellow, C.green, C.red, C.blue, C.purple, C.pink, C.orange]), round: Math.random() < .5}); }
+function burst(x, y, n = 42) { for (let i = 0; i < n; i++) { const a = rnd(Math.PI * 1.05, Math.PI * 1.95), sp = rnd(3, 10); spawn(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(35, 55)); } runConfetti(); }
+function rain(n = 80) { for (let i = 0; i < n; i++) spawn(rnd(0, innerWidth), rnd(-260, -10), rnd(-.8, .8), rnd(1.5, 4), 160); runConfetti(); }
+function runConfetti() {
+  if (confettiOn) return; confettiOn = true; sizeConfetti();
+  const tick = () => {
+    cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); cx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter(p => (p.life -= 1) > 0);
+    for (const p of parts) {
+      p.vy += .35; p.vx *= .985; p.x += p.vx; p.y += p.vy; cx.fillStyle = p.c;
+      if (p.round) { cx.beginPath(); cx.arc(p.x, p.y, p.s / 2, 0, 7); cx.fill(); } else cx.fillRect(p.x, p.y, p.s, p.s * .6);
+    }
+    if (parts.length) requestAnimationFrame(tick); else { confettiOn = false; cx.clearRect(0, 0, innerWidth, innerHeight); }
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ---------- screens ---------- */
+let screen = "welcome";
+function show(name) {
+  screen = name; document.body.dataset.screen = name;
+  for (const s of ["welcome", "game", "result"]) $(s).classList.toggle("on", s === name);
+  if (name === "game") requestAnimationFrame(sizePad);
+}
+
+/* ---------- quiz clock ---------- */
+const clock = {total: 0, since: null,
+  seconds() { return this.total + (this.since === null ? 0 : (performance.now() - this.since) / 1000); },
+  pause() { if (this.since !== null) { this.total = this.seconds(); this.since = null; } showClock(); },
+  resume() { if (this.since === null && playing) this.since = performance.now(); showClock(); },
+  reset() { this.total = 0; this.since = null; showClock(); }};
+const fmt = s => { const w = Math.floor(s); return `${Math.floor(w / 60)}:${String(w % 60).padStart(2, "0")}`; };
+function showClock() {
+  const paused = clock.since === null;
+  $("timer").textContent = `Time ${fmt(clock.seconds())}${paused ? "  ‖" : ""}`;
+  $("timer").classList.toggle("paused", paused);
+}
+setInterval(() => { if (screen === "game") showClock(); }, 250);
+
+/* ---------- questions ---------- */
+let playing = false, qNum = 0, score = 0, streak = 0, mistakes = 0, attempt = 0, hintsUsed = 0;
+let current = null, upcoming = null, history = [], used = new Set();
+let feedbackPending = false, countingDown = false, token = 0;
+const level = n => LEVELS.find(L => n <= L.last) || LEVELS[LEVELS.length - 1];
+const range = (a, b) => Array.from({length: b - a + 1}, (_, i) => a + i);
+const keyOf = ([a, s, b]) => (s === "+" || s === "×") && b < a ? `${s}${b},${a}` : `${s}${a},${b}`;
+function makeQuestion(n) {
+  const L = level(n), op = pick(["+", "−", "×", "÷"]);
+  let c = [];
+  if (op === "+") for (const a of range(...L.add)) for (const b of range(...L.add)) c.push([a, "+", b, a + b]);
+  if (op === "−") for (const a of range(...L.sub)) for (const b of range(L.sub[0], a - 1)) c.push([a, "−", b, a - b]);
+  if (op === "×") for (const a of range(...L.mul[0])) for (const b of range(...L.mul[1])) c.push([a, "×", b, a * b]);
+  if (op === "÷") for (const d of range(...L.div[0])) for (const q of range(...L.div[1])) c.push([d * q, "÷", d, q]);
+  c = c.filter(q => Math.max(q[0], q[2], q[3]) <= MAX_NUMBER);
+  let free = c.filter(q => !used.has(keyOf(q)));
+  if (!free.length) { c.forEach(q => used.delete(keyOf(q))); free = c; }
+  const q = pick(free); used.add(keyOf(q)); return q;
+}
+const spoken = ([a, s, b]) => `What is ${a} ${{"+": "plus", "−": "minus", "×": "times", "÷": "divided by"}[s]} ${b}?`;
+function makeHint(lv) {
+  const [a, s, b, ans] = current;
+  if (lv >= 3) { const low = Math.max(0, ans - 1 - Math.floor(Math.random() * 3)); return `The answer is between ${low} and ${low + 5}.`; }
+  if (s === "+") return lv === 1 ? `Start at ${a} and count up ${b}.` : `Break ${b} into tens and ones. Add the tens first.`;
+  if (s === "−") return lv === 1 ? `Start at ${b} and count up to ${a}. Count the steps.` : "Use jumps: reach the next ten, then count tens and leftover ones.";
+  if (s === "×") return lv === 1 ? `Think of ${a} groups of ${b}; add the groups together.` : `Skip-count by ${b}, ${a} times.`;
+  return lv === 1 ? `Think: what number times ${b} makes ${a}?` : `Skip-count by ${b} until you reach ${a}, then count the jumps.`;
+}
+
+/* ---------- top bar ---------- */
+const ROCKET = `<svg class="rocket" id="rocket" viewBox="-30 -14 54 28"><g class="flame" style="transform-origin:-12px 0"><path d="M-12 -4 L-27 0 L-12 4Z" fill="${C.orange}"/><path d="M-12 -2 L-20 0 L-12 2Z" fill="${C.yellow}"/></g>
+  <path d="M-12 5 L-3 6 L-15 13Z M-12 -5 L-3 -6 L-15 -13Z" fill="${C.red}"/><ellipse cx="-1.5" rx="13.5" ry="7" fill="#fff"/>
+  <path d="M6 -6.5 L21 0 L6 6.5Z" fill="${C.red}"/><circle cx="-.5" r="3.5" fill="${C.blue}" stroke="${C.panel}"/></svg>`;
+function drawTrack() {
+  let h = `<div class="rail"></div><div class="fill" id="fill"></div>`;
+  for (let i = 1; i < QUESTION_COUNT; i++)
+    h += `<div class="dot ${i <= score ? "done" : i === qNum ? "now" : ""}" style="left:calc(16px + (100% - 46px) * ${i / QUESTION_COUNT})"></div>`;
+  h += `<div class="goal ${score >= QUESTION_COUNT ? "won" : ""}"></div>${ROCKET}`;
+  $("track").innerHTML = h; moveRocket(false);
+}
+function moveRocket(animate = true) {
+  const f = score / QUESTION_COUNT, r = $("rocket"), fill = $("fill");
+  if (!animate) { r.style.transition = fill.style.transition = "none"; }
+  r.style.left = `calc(16px + (100% - 46px) * ${f})`; fill.style.width = `calc((100% - 46px) * ${f})`;
+  if (!animate) requestAnimationFrame(() => { r.style.transition = fill.style.transition = ""; });
+}
+function setTop() {
+  $("qnum").textContent = `Question ${Math.max(1, qNum)} of ${QUESTION_COUNT}`;
+  const L = level(Math.max(1, qNum)); $("level").textContent = `Level: ${L.name}`; $("level").style.color = L.color;
+  $("score").textContent = `★ ${score} / ${QUESTION_COUNT}`;
+}
+function say(text, cls = "") { const f = $("feedback"); f.textContent = text; f.className = cls; }
+
+/* ---------- equation card ---------- */
+let boxState = null;   // null = follow the live reading; else {text, state}
+function renderEq(slide = false) {
+  const eq = $("eq");
+  if (!current) { eq.innerHTML = ""; return; }
+  const [a, s, b] = current, c = OP_COLOR[s];
+  $("qcard").style.setProperty("--op", c);
+  const st = boxState || (live.text ? {text: live.text, state: "live"} : {text: "?", state: ""});
+  eq.style.setProperty("--op", c);
+  eq.innerHTML = `<span class="n">${a}</span><span class="op"><i>${s}</i></span><span class="n">${b}</span><span class="eqs">=</span><span class="box ${st.state}" id="box">${st.text}</span>`;
+  if (slide) { eq.classList.remove("in"); void eq.offsetWidth; eq.classList.add("in"); }
+}
+function shake() { const eq = $("eq"); eq.classList.remove("shake", "in"); void eq.offsetWidth; eq.classList.add("shake"); }
+
+/* ---------- countdown ---------- */
+function startQuiz() {
+  if (countingDown) return;
+  playing = true; qNum = 0; score = 0; streak = 0; mistakes = 0; history = []; upcoming = null; current = null;
+  feedbackPending = false; boxState = null; token++;
+  clock.reset(); show("game"); clearPad(true); setTop(); drawTrack(); renderEq();
+  setZip("zipGame", "happy"); say("Get ready...", "bad");
+  countingDown = true;
+  upcoming = makeQuestion(1);
+  const steps = [["3", C.red], ["2", C.orange], ["1", C.yellow], ["Go!", C.green]], my = token;
+  const step = i => {
+    if (my !== token) return;
+    if (i >= steps.length) { $("count").classList.remove("on"); countingDown = false; nextQuestion(); return; }
+    const [t, c] = steps[i];
+    $("count").innerHTML = `<div class="${t === "Go!" ? "go" : ""}" style="--c:${c}">${t}</div>`;
+    $("count").classList.add("on"); Voice.say(t);
+    setTimeout(() => step(i + 1), 850);
+  };
+  step(0);
+}
+
+function nextQuestion() {
+  if (qNum >= QUESTION_COUNT) { showResult(); return; }
+  qNum++; token++; feedbackPending = false; attempt = 0; hintsUsed = 0; boxState = null;
+  const keep = KEEP_CORRECT_INK ? pad.old.concat(pad.strokes).filter(s => s.length) : [];
+  clearPad(true); pad.old = keep; drawPad();
+  current = upcoming || makeQuestion(qNum); upcoming = null;
+  setTop(); drawTrack(); setZip("zipGame", "think");
+  say(pad.old.length ? "Scribble to erase your last answer, then write the new one." : "Listen, then write or type your answer.");
+  renderEq(true);
+  const my = token;
+  setTimeout(() => {           // the voice starts once the question has slid in
+    if (my !== token) return;
+    clock.resume(); Voice.say(spoken(current), false);
+    upcoming = qNum < QUESTION_COUNT ? makeQuestion(qNum + 1) : null;
+  }, 330);
+}
+
+/* ---------- answering ---------- */
+function check() {
+  if (!playing || feedbackPending || countingDown || screen !== "game") return;
+  if (pad.typed) return record(+pad.typed, false);
+  if (pad.strokes.length) {
+    const text = live.done === live.version ? live.text : Reader.read(pad.strokes, pad.cache);
+    if (/^\d+$/.test(text)) return record(+text, true);
+    setZip("zipGame", "oops");
+    return say("I couldn't read that. Write each number a bit bigger with a small gap, or type it.", "bad");
+  }
+  setZip("zipGame", "think"); say("Write or type your answer in the white pad first.", "bad");
+}
+function record(n, read) {
+  feedbackPending = true; clock.pause();
+  const [a, s, b, ans] = current, my = token;
+  if (n === ans) {
+    score++; streak++; history.push(`${qNum}.  ${a} ${s} ${b} = ${ans}`);
+    const msg = streak >= 3 ? `${streak} in a row! You're on fire!` : pick(CORRECT);
+    boxState = {text: String(ans), state: "right"}; renderEq();
+    setTop(); moveRocket(); setZip("zipGame", "cheer"); say(msg, "good"); Voice.say(msg);
+    const r = $("box").getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2);
+    setTimeout(() => { if (my === token) nextQuestion(); }, 1300);
+  } else {
+    streak = 0; mistakes++; attempt++;
+    const hint = makeHint(Math.min(attempt, 2));
+    boxState = {text: String(n), state: "wrong"}; renderEq(); shake();
+    setZip("zipGame", "oops"); say(`${read ? `I read ${n}. ` : ""}Not quite. ${hint} Try again.`, "bad");
+    Voice.say(`Not quite. ${hint} Try again.`);
+    clearPad(true);   // ready to write again straight away
+    setTimeout(() => { if (my !== token) return; feedbackPending = false; boxState = null; renderEq(); setZip("zipGame", "think"); clock.resume(); }, 1600);
+  }
+}
+function hint() {
+  if (!playing || feedbackPending || countingDown || !current) return;
+  hintsUsed = Math.min(hintsUsed + 1, 3);
+  const h = makeHint(hintsUsed);
+  say(`${hintsUsed < 3 ? "Hint" : "Last hint"}: ${h}`, "info"); setZip("zipGame", "think"); Voice.say(h);
+}
+function showResult() {
+  clock.pause(); playing = false; current = null;
+  const t = clock.seconds(), stars = Math.max(1, 10 - Math.max(0, Math.ceil(t / 30) - 2));
+  const star = on => `<svg viewBox="-12 -12 24 24"><path d="${[...Array(10)].map((_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, r = i % 2 ? 4.6 : 10.5; return `${i ? "L" : "M"}${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`; }).join("")}Z" fill="${on ? C.yellow : "#252E63"}" stroke="${on ? C.orange : C.muted}" stroke-width="1.2"/></svg>`;
+  $("stars").innerHTML = [...Array(10)].map((_, i) => star(i < stars)).join("");
+  $("headline").textContent = stars >= 10 ? "Lightning fast!" : stars >= 8 ? "Superstar!" : stars >= 5 ? "Great job!" : "Nice work! Beat your time!";
+  $("final").textContent = `${score} / ${QUESTION_COUNT}`;
+  $("timeLine").textContent = `Time ${fmt(t)}  ·  ${stars} of 10 stars  ·  ${mistakes ? mistakes + " mistake" + (mistakes > 1 ? "s" : "") : "no mistakes"}`;
+  const half = Math.ceil(history.length / 2);
+  $("review").innerHTML = [history.slice(0, half), history.slice(half)].map(c => `<div>${c.map(x => `<div>${x}</div>`).join("")}</div>`).join("");
+  show("result"); setTimeout(() => rain(), 150);
+  Voice.say(`${score} out of ${QUESTION_COUNT}! ${$("headline").textContent}`);
+}
+
+/* ---------- writing pad ---------- */
+const canvas = $("pad"), g = canvas.getContext("2d");
+const pad = {strokes: [], old: [], typed: "", cache: new Map(), w: 0, h: 0, drawing: null, lastLift: null};
+const live = {text: "", version: 0, done: -1, timer: null};
+const pointers = new Map(); let two = null;
+const penW = () => Math.max(6, Math.min(12, pad.h * .045));
+function sizePad() {
+  const r = canvas.getBoundingClientRect(); if (!r.width) return;
+  const sx = pad.w ? r.width / pad.w : 1, sy = pad.h ? r.height / pad.h : 1;
+  if (pad.w && (sx !== 1 || sy !== 1)) {       // keep the writing in place when the pad resizes
+    const k = Math.min(sx, sy), f = s => s.map(([x, y]) => [x * k, y * k]);
+    pad.strokes = pad.strokes.map(f); pad.old = pad.old.map(f); pad.cache.clear();
+  }
+  pad.w = r.width; pad.h = r.height;
+  canvas.width = r.width * devicePixelRatio; canvas.height = r.height * devicePixelRatio;
+  drawPad();
+}
+new ResizeObserver(sizePad).observe($("padwrap"));
+function line(s, color) {
+  g.strokeStyle = g.fillStyle = color; g.lineWidth = penW(); g.lineCap = g.lineJoin = "round";
+  if (s.length === 1) { g.beginPath(); g.arc(s[0][0], s[0][1], penW() / 2, 0, 7); g.fill(); return; }
+  g.beginPath(); g.moveTo(s[0][0], s[0][1]); for (const [x, y] of s.slice(1)) g.lineTo(x, y); g.stroke();
+}
+function drawPad() {
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, pad.w, pad.h);
+  g.strokeStyle = C.line; g.lineWidth = 2; g.setLineDash([4, 6]);
+  g.beginPath(); g.moveTo(10, pad.h - 20); g.lineTo(pad.w - 10, pad.h - 20); g.stroke(); g.setLineDash([]);
+  const empty = !pad.strokes.length && !pad.typed && !pad.old.length;
+  if (empty) {
+    g.fillStyle = C.line; g.font = `600 ${Math.max(16, Math.min(28, pad.h * .12))}px Fredoka, system-ui, sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("write or type your answer here", pad.w / 2, pad.h / 2 - 4);
+  }
+  for (const s of pad.old) line(s, "#A4A6CB");
+  for (const s of pad.strokes) line(s, C.ink);
+  if (pad.typed) {
+    g.fillStyle = C.ink; g.font = `700 ${pad.h * .62}px Fredoka, system-ui, sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(pad.typed, pad.w / 2, pad.h / 2);
+  }
+}
+function setLive(text) { live.done = live.version; if (text !== live.text) { live.text = text; if (!boxState) renderEq(); } }
+function cancelLive() { live.version++; clearTimeout(live.timer); }
+function scheduleLive(delay = 120) {
+  cancelLive(); const v = live.version;
+  live.timer = setTimeout(() => { if (v !== live.version) return; const t = Reader.read(pad.strokes, pad.cache); live.version = v; setLive(t); }, delay);
+}
+function clearPad(quiet = false) {
+  cancelLive(); pad.strokes = []; pad.old = []; pad.typed = ""; pad.cache.clear(); pad.lastLift = null; pad.drawing = null;
+  drawPad(); setLive("");
+  if (!quiet) {
+    say("Cleared! Now write your answer.", "info");
+    $("padwrap").classList.add("flash"); setTimeout(() => $("padwrap").classList.remove("flash"), 350);
+  }
+}
+const blocked = () => !playing || feedbackPending || countingDown || screen !== "game";
+const pos = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (blocked()) return;
+  canvas.setPointerCapture(e.pointerId);
+  const p = pos(e); pointers.set(e.pointerId, {y0: p[1], y: p[1]});
+  if (pointers.size === 2) {                 // two fingers: get ready to swipe-clear
+    if (pad.drawing) { pad.strokes.pop(); pad.drawing = null; drawPad(); }
+    two = {fired: false}; return;
+  }
+  if (pointers.size > 2 || two) return;
+  if (pad.typed) { pad.typed = ""; }
+  cancelLive();
+  const L = pad.lastLift; pad.lastLift = null;
+  if (STITCH_MS && L && pad.strokes.length && performance.now() - L.t <= STITCH_MS && Math.hypot(p[0] - L.x, p[1] - L.y) <= Math.max(12, pad.h * .15)) {
+    pad.drawing = e.pointerId; pad.strokes[pad.strokes.length - 1].push(p); drawPad(); return;   // a pen that blinked off
+  }
+  pad.strokes.push([p]); pad.drawing = e.pointerId; drawPad();
+});
+canvas.addEventListener("pointermove", e => {
+  const tracked = pointers.get(e.pointerId); if (!tracked) return;
+  const p = pos(e); tracked.y = p[1];
+  if (two) {
+    if (!two.fired && pointers.size === 2) {
+      const moves = [...pointers.values()].map(v => v.y - v.y0), need = pad.h * .15;
+      if (moves.every(m => m > need) || moves.every(m => m < -need)) { two.fired = true; clearPad(); }
+    }
+    return;
+  }
+  if (pad.drawing !== e.pointerId) return;
+  const s = pad.strokes[pad.strokes.length - 1];
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  g.strokeStyle = C.ink; g.lineWidth = penW(); g.lineCap = g.lineJoin = "round";
+  for (const ev of evs.length ? evs : [e]) {
+    const q = pos(ev), last = s[s.length - 1];
+    if (Math.abs(q[0] - last[0]) + Math.abs(q[1] - last[1]) < 2) continue;
+    s.push(q); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(q[0], q[1]); g.stroke();
+  }
+});
+function lift(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (two) { if (!pointers.size) two = null; return; }
+  if (pad.drawing !== e.pointerId) return;
+  pad.drawing = null;
+  const s = pad.strokes[pad.strokes.length - 1];
+  pad.lastLift = {t: performance.now(), x: s[s.length - 1][0], y: s[s.length - 1][1]};
+  if (blocked()) return;
+  if (Reader.isScribble(s)) { pad.strokes.pop(); clearPad(); return; }   // scribble to erase
+  scheduleLive();
+}
+canvas.addEventListener("pointerup", lift);
+canvas.addEventListener("pointercancel", lift);
+
+/* ---------- keyboard ---------- */
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (screen !== "game") { if (e.key === "Enter" || e.key === "s" || e.key === "S") { e.preventDefault(); startQuiz(); } return; }
+  if (/^\d$/.test(e.key) && !blocked()) {
+    e.preventDefault(); cancelLive(); pad.strokes = []; pad.old = [];
+    if (pad.typed.length < 4) pad.typed += e.key;
+    drawPad(); setLive(pad.typed);
+  } else if (e.key === "Backspace" && !blocked()) {
+    e.preventDefault();
+    if (pad.typed) { pad.typed = pad.typed.slice(0, -1); drawPad(); setLive(pad.typed); }
+    else if (pad.strokes.length) { pad.strokes.pop(); drawPad(); scheduleLive(0); }
+  } else if (e.key === "Enter") { e.preventDefault(); check(); }
+  else if (e.key === "Delete" && !blocked()) clearPad();
+  else if (e.key === "h" || e.key === "H") hint();
+});
+
+$("startBtn").onclick = startQuiz; $("againBtn").onclick = startQuiz;
+$("checkBtn").onclick = check; $("hintBtn").onclick = hint;
+$("clearBtn").onclick = () => { if (!blocked()) clearPad(); };
+addEventListener("resize", () => { if (confettiOn) sizeConfetti(); });
+window.__quiz = {get current() { return current; }, get live() { return live.text; }, pad, get score() { return score; },
+  get qNum() { return qNum; }, get screen() { return screen; }, clock, get feedbackPending() { return feedbackPending; },
+  get countingDown() { return countingDown; }};
+}
+</script>
+</body>
+</html>

@@ -20,11 +20,23 @@ pen or marker, and a friendly mascot called Zip reads the questions out loud.
 - Optional physical Start / Hint / Clear push buttons on the Pi's GPIO pins
 - Two-finger swipe to clear (multi-touch frames), touchpad swipe or Delete key on a laptop
 
+## Play it in a browser
+
+`index.html` is a web version of the quiz: write answers with a finger, pen or mouse
+on a phone, tablet or computer. Same handwriting reader, live reading, scribble to
+erase, hints, timer and voice (the browser's own voice). It is one file with nothing
+to install.
+
+To put it online for free: on GitHub open **Settings → Pages**, set the source to
+**Deploy from a branch**, choose `main` and `/ (root)`, and save. After a minute it
+is live at `https://<your-username>.github.io/tablet-math/`.
+
 ## Files
 
 | File | What it does |
 |---|---|
-| `Tab.py` | The quiz app |
+| `Tab.py` | The quiz app (Raspberry Pi / Windows) |
+| `index.html` | The quiz as a web page (GitHub Pages) |
 | `button_test.py` | Checks the GPIO push buttons |
 | `touch_calibrate.py`, `touch_check.py`, `touch_probe.py` | Touchscreen calibration and checks on the Pi |
 | `touch_test_win.py` | Windows: shows exactly what the IR touch frame sends |
