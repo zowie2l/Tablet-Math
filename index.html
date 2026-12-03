@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tablet Math Quiz</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0B1026">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Math Quiz">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -129,6 +137,37 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
 #timeLine{color:var(--blue);margin:4px 0 10px;font-size:clamp(15px,2vw,19px)}
 .review{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:2px 34px;text-align:left;
   font-size:clamp(14px,1.9vw,18px);margin-bottom:14px;font-weight:500}
+.rank{color:var(--green);margin:-4px 0 10px;font-size:clamp(15px,2vw,19px)}
+.rank.info{color:var(--blue)}.rank.warn{color:var(--yellow)}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.mid{font-size:clamp(20px,3vw,28px);min-height:48px}
+.small{font-size:clamp(16px,2.2vw,20px);padding:.3em 1.2em;margin-top:10px}
+/* name for the record board */
+#name,#records{place-items:center}
+#name .card{border-color:var(--green);padding:clamp(12px,2.4vw,26px) clamp(12px,3vw,34px);width:min(680px,100%)}
+#nameHead{color:var(--yellow);font-size:clamp(22px,3.6vw,32px)}
+#nameAsk{margin:2px 0 10px;font-size:clamp(16px,2.2vw,21px)}
+#nameBox{margin:0 auto 12px;width:min(420px,100%);min-height:1.5em;border:4px solid var(--blue);border-radius:14px;
+  background:var(--paper);color:var(--ink);font-size:clamp(28px,5vw,44px);line-height:1.4;white-space:pre}
+#nameBox::after{content:"|";animation:blink 1s steps(1) infinite;color:var(--blue)}
+#nameBox.pre{background:var(--blue);color:var(--bg)}#nameBox.pre::after{content:""}
+@keyframes blink{50%{opacity:0}}
+.keys{display:grid;gap:clamp(4px,.8vw,8px)}
+.keys .krow{display:flex;justify-content:center;gap:clamp(4px,.8vw,8px)}
+.keys .pill{padding:0;width:clamp(30px,8.4vw,58px);height:clamp(40px,7.6dvh,56px);border-radius:14px;font-size:clamp(18px,3.4vw,28px)}
+.keys .krow.act .pill{width:auto;padding:0 .8em;font-size:clamp(17px,2.8vw,24px)}
+/* record board */
+#records .card{border-color:var(--yellow);width:min(720px,100%)}
+#records h2{margin:0;color:var(--yellow);font-size:clamp(28px,5vw,42px)}
+#records .sub{margin:0 0 10px;color:var(--muted);font-size:clamp(14px,2vw,17px)}
+.board{border-collapse:collapse;margin:0 auto 14px;font-size:clamp(15px,2.2vw,20px);text-align:left}
+.board th{color:var(--muted);font-weight:600;font-size:.8em;padding:0 .6em 4px}
+.board td{padding:3px .6em}.board td:first-child{text-align:right}
+.board tr.r1 td{color:var(--yellow)}.board tr.r2 td{color:#D7DEF5}.board tr.r3 td{color:var(--orange)}
+.board tr.me td{color:var(--green);font-weight:700}
+.board td.soft{font-weight:500;font-size:.88em}
+.empty{margin:10px 0 18px;font-size:clamp(17px,2.4vw,21px)}
+@media(max-width:600px){.board .day{display:none}}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -142,7 +181,9 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
     <div class="brand">Tablet Math</div>
     <h1 id="title" aria-label="Math Quiz"></h1>
     <p class="sub">A little math magic is ready!</p>
-    <button class="pill big" style="--c:var(--green)" id="startBtn">Start</button>
+    <button class="pill big" style="--c:var(--green)" id="startBtn">Start</button><br>
+    <button class="pill small" style="--c:var(--yellow)" id="boardBtn">Record board</button>
+    <button class="pill small" style="--c:var(--blue)" id="installBtn" hidden>Install app</button>
     <button class="icon music" id="musicBtn" aria-label="Music on or off"></button>
     <p class="tip">Write answers with your finger, pen or mouse. Turn the sound on!</p>
   </div>
@@ -175,8 +216,33 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
     <div id="headline"></div>
     <div id="final"></div>
     <div id="timeLine"></div>
+    <div class="rank" id="rank"></div>
     <div class="review" id="review"></div>
-    <button class="pill big" style="--c:var(--green)" id="againBtn">Play again</button>
+    <div class="row">
+      <button class="pill mid" style="--c:var(--green)" id="againBtn">Play again</button>
+      <button class="pill mid" style="--c:var(--yellow)" id="boardBtn2">Record board</button>
+    </div>
+  </div>
+</section>
+
+<section id="name" class="screen" aria-label="Your name">
+  <div class="card">
+    <div id="nameHead">You did it!</div>
+    <div id="nameAsk">Type your name for the record board</div>
+    <div id="nameBox" aria-live="polite"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+</section>
+
+<section id="records" class="screen" aria-label="Record board">
+  <div class="card">
+    <h2>Record board</h2>
+    <p class="sub">Fastest to finish all 10 · kept on this device</p>
+    <div id="board"></div>
+    <div class="row">
+      <button class="pill mid" style="--c:var(--green)" id="boardPlay">Play</button>
+      <button class="pill mid" style="--c:var(--purple)" id="boardBack">Back</button>
+    </div>
   </div>
 </section>
 <canvas id="confetti"></canvas>
@@ -606,7 +672,7 @@ function runConfetti() {
 let screen = "welcome";
 function show(name) {
   screen = name; document.body.dataset.screen = name;
-  for (const s of ["welcome", "game", "result"]) $(s).classList.toggle("on", s === name);
+  for (const s of ["welcome", "game", "result", "name", "records"]) $(s).classList.toggle("on", s === name);
   if (name === "game") requestAnimationFrame(sizePad);
 }
 
@@ -724,7 +790,7 @@ function startQuiz() {
 }
 
 function nextQuestion() {
-  if (qNum >= QUESTION_COUNT) { showResult(); return; }
+  if (qNum >= QUESTION_COUNT) { askName(); return; }
   qNum++; token++; feedbackPending = false; attempt = 0; hintsUsed = 0; boxState = null;
   const keep = KEEP_CORRECT_INK ? pad.old.concat(pad.strokes).filter(s => s.length) : [];
   clearPad(true); pad.old = keep; drawPad();
@@ -778,18 +844,108 @@ function hint() {
   const h = makeHint(hintsUsed);
   say(`${hintsUsed < 3 ? "Hint" : "Last hint"}: ${h}`, "info"); setZip("zipGame", "think"); Voice.say(h);
 }
-function showResult() {
+/* ---------- name + record board ---------- */
+// Records are kept in this browser (localStorage), so each phone, tablet or
+// computer has its own board.
+const NAME_MAX = 12, BOARD_SHOWN = 10, BOARD_KEPT = 200, STORE = "tabletMath.records";
+const Records = {
+  load() {
+    try { const d = JSON.parse(localStorage.getItem(STORE) || "{}");
+      return {list: Array.isArray(d.records) ? d.records.filter(r => r && typeof r.name === "string" && typeof r.seconds === "number") : [],
+              last: typeof d.last_name === "string" ? d.last_name : ""};
+    } catch (e) { return {list: [], last: ""}; }
+  },
+  sort: list => list.sort((a, b) => a.seconds - b.seconds || (a.mistakes || 0) - (b.mistakes || 0) || String(a.when).localeCompare(String(b.when))),
+  save(list, last) {
+    try { localStorage.setItem(STORE, JSON.stringify({records: list.slice(0, BOARD_KEPT), last_name: last})); return true; }
+    catch (e) { return false; }
+  },
+};
+let saved = Records.load(), records = Records.sort(saved.list), playerName = saved.last;
+let nameText = "", namePre = false, pending = null, lastRecord = null, boardBack = "welcome";
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+
+(function buildKeys() {
+  const rows = ["ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ"];
+  let h = rows.map(r => `<div class="krow">${[...r].map(c => `<button class="pill" style="--c:var(--blue)" data-k="${c}">${c}</button>`).join("")}</div>`).join("");
+  h += `<div class="krow act"><button class="pill" style="--c:var(--blue)" data-k=" ">Space</button>
+    <button class="pill" style="--c:var(--pink)" data-act="del">Delete</button>
+    <button class="pill" style="--c:var(--purple)" data-act="skip">Skip</button>
+    <button class="pill" style="--c:var(--green)" data-act="save">Save</button></div>`;
+  $("keys").innerHTML = h;
+  $("keys").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    b.blur();
+    if (b.dataset.k) typeName(b.dataset.k, true);
+    else if (b.dataset.act === "del") delName();
+    else if (b.dataset.act === "skip") skipName();
+    else if (b.dataset.act === "save") saveName();
+  });
+})();
+function drawName() { const box = $("nameBox"); box.textContent = nameText; box.classList.toggle("pre", namePre && !!nameText); }
+function typeName(ch, autoCase = false) {
+  if (screen !== "name" || !/^[\p{L}\p{N} '\-]$/u.test(ch)) return;
+  if (namePre) { nameText = ""; namePre = false; }
+  if (ch === " " && (!nameText || nameText.endsWith(" "))) return drawName();
+  if (nameText.length < NAME_MAX) {
+    const startWord = !nameText || /[ \-]$/.test(nameText);
+    nameText += autoCase ? (startWord ? ch.toUpperCase() : ch.toLowerCase()) : (startWord ? ch.toUpperCase() : ch);
+  }
+  drawName();
+}
+function delName() { if (namePre) { nameText = ""; namePre = false; } else nameText = nameText.slice(0, -1); drawName(); }
+function askName() {
   clock.pause(); playing = false; current = null;
-  const t = clock.seconds(), stars = Math.max(1, 10 - Math.max(0, Math.ceil(t / 30) - 2));
+  const t = clock.seconds();
+  pending = {seconds: Math.round(t * 10) / 10, score, mistakes, stars: Math.max(1, 10 - Math.max(0, Math.ceil(t / 30) - 2))};
+  nameText = playerName; namePre = !!playerName; drawName();
+  $("nameHead").textContent = `You did it!  ${score} / ${QUESTION_COUNT} in ${fmt(t)}`;
+  show("name"); Voice.say("You did it! Type your name for the record board.");
+}
+function saveName() {
+  if (screen !== "name" || !pending) return;
+  const name = nameText.trim().replace(/\s+/g, " ").slice(0, NAME_MAX) || "Player";
+  const d = new Date(), p2 = n => String(n).padStart(2, "0");
+  const rec = {...pending, name, when: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`};
+  records = Records.sort(records.concat([rec])).slice(0, BOARD_KEPT); playerName = name;
+  const ok = Records.save(records, name);
+  lastRecord = records.includes(rec) ? rec : null;
+  showResult(ok);
+}
+function skipName() { if (screen !== "name") return; lastRecord = null; showResult(null); }
+function showBoard(back = "welcome") {
+  if (countingDown) return;
+  boardBack = back;
+  const rows = records.slice(0, BOARD_SHOWN);
+  $("board").innerHTML = rows.length ? `<table class="board"><tr><th></th><th>Name</th><th>Time</th><th>Stars</th><th>Mistakes</th><th class="day">Day</th></tr>` +
+    rows.map((r, i) => `<tr class="${r === lastRecord ? "me" : i < 3 ? "r" + (i + 1) : ""}"><td>${i + 1}.</td><td>${esc(r.name)}</td><td>${fmt(r.seconds)}</td>` +
+      `<td class="soft">${r.stars || 0}/10</td><td class="soft">${r.mistakes ? r.mistakes : "none"}</td><td class="soft day">${esc(String(r.when || "").slice(0, 10))}</td></tr>`).join("") + "</table>"
+    : `<p class="empty">No records yet.<br>Finish a quiz to get on the board!</p>`;
+  show("records");
+}
+
+function showResult(ok = null) {
+  clock.pause(); playing = false; current = null;
+  const t = pending ? pending.seconds : clock.seconds(), stars = Math.max(1, 10 - Math.max(0, Math.ceil(t / 30) - 2));
   const star = on => `<svg viewBox="-12 -12 24 24"><path d="${[...Array(10)].map((_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, r = i % 2 ? 4.6 : 10.5; return `${i ? "L" : "M"}${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`; }).join("")}Z" fill="${on ? C.yellow : "#252E63"}" stroke="${on ? C.orange : C.muted}" stroke-width="1.2"/></svg>`;
   $("stars").innerHTML = [...Array(10)].map((_, i) => star(i < stars)).join("");
-  $("headline").textContent = stars >= 10 ? "Lightning fast!" : stars >= 8 ? "Superstar!" : stars >= 5 ? "Great job!" : "Nice work! Beat your time!";
+  const name = lastRecord ? lastRecord.name : ok ? playerName : "";
+  const word = stars >= 10 ? "Lightning fast" : stars >= 8 ? "Superstar" : stars >= 5 ? "Great job" : "Nice work";
+  $("headline").textContent = (name ? `${word}, ${name}!` : `${word}!`) + (stars < 5 ? " Beat your time!" : "");
   $("final").textContent = `${score} / ${QUESTION_COUNT}`;
   $("timeLine").textContent = `Time ${fmt(t)}  ·  ${stars} of 10 stars  ·  ${mistakes ? mistakes + " mistake" + (mistakes > 1 ? "s" : "") : "no mistakes"}`;
+  const rank = lastRecord ? records.indexOf(lastRecord) + 1 : 0, rk = $("rank");
+  rk.className = "rank";
+  if (ok === false) { rk.textContent = "Could not save the record board in this browser."; rk.classList.add("warn"); }
+  else if (ok === null) rk.textContent = "";
+  else if (rank === 1) rk.textContent = "NEW RECORD! Number 1 on the record board!";
+  else if (rank && rank <= BOARD_SHOWN) rk.textContent = `You are number ${rank} on the record board!`;
+  else { rk.textContent = rank ? `Saved! You are number ${rank}. Go faster to reach the top ${BOARD_SHOWN}!` : "Saved!"; rk.classList.add("info"); }
   const half = Math.ceil(history.length / 2);
   $("review").innerHTML = [history.slice(0, half), history.slice(half)].map(c => `<div>${c.map(x => `<div>${x}</div>`).join("")}</div>`).join("");
+  pending = null;
   show("result"); setTimeout(() => rain(), 150);
-  Voice.say(`${score} out of ${QUESTION_COUNT}! ${$("headline").textContent}`);
+  Voice.say(rank === 1 && ok ? `New record! Well done ${name}!` : `${score} out of ${QUESTION_COUNT}! ${name ? "Well done " + name + "!" : $("headline").textContent}`);
 }
 
 /* ---------- writing pad ---------- */
@@ -904,6 +1060,14 @@ canvas.addEventListener("pointercancel", lift);
 /* ---------- keyboard ---------- */
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (screen === "name") {
+    if (e.key === "Enter") { e.preventDefault(); saveName(); }
+    else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); delName(); }
+    else if (e.key === "Escape") { e.preventDefault(); skipName(); }
+    else if (e.key.length === 1) { e.preventDefault(); typeName(e.key); }
+    return;
+  }
+  if (screen === "records" && (e.key === "Escape" || e.key === "Backspace")) { e.preventDefault(); show(boardBack); return; }
   if (screen !== "game") { if (e.key === "Enter" || e.key === "s" || e.key === "S") { e.preventDefault(); startQuiz(); } return; }
   if (/^\d$/.test(e.key) && !blocked()) {
     e.preventDefault(); cancelLive(); pad.strokes = []; pad.old = [];
@@ -919,12 +1083,31 @@ document.addEventListener("keydown", e => {
 });
 
 $("startBtn").onclick = startQuiz; $("againBtn").onclick = startQuiz;
+$("boardBtn").onclick = () => { Music.stop(); showBoard("welcome"); }; $("boardBtn2").onclick = () => showBoard("result");
+$("boardPlay").onclick = startQuiz;
+
+/* ---------- install as an app ---------- */
+// Works offline once installed. Android/Chrome/Edge show an "Install app"
+// button; on iPhone/iPad use Share > Add to Home Screen.
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+let installPrompt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; $("installBtn").hidden = false; });
+addEventListener("appinstalled", () => { installPrompt = null; $("installBtn").hidden = true; });
+$("installBtn").onclick = async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch (e) {}
+  installPrompt = null; $("installBtn").hidden = true;
+};
+$("boardBack").onclick = () => { show(boardBack); if (boardBack === "welcome") Music.start(); };
 $("checkBtn").onclick = check; $("hintBtn").onclick = hint;
 $("clearBtn").onclick = () => { if (!blocked()) clearPad(); };
 addEventListener("resize", () => { if (confettiOn) sizeConfetti(); });
 window.__quiz = {get current() { return current; }, get live() { return live.text; }, pad, get score() { return score; },
   get qNum() { return qNum; }, get screen() { return screen; }, clock, get feedbackPending() { return feedbackPending; },
-  get countingDown() { return countingDown; }};
+  get countingDown() { return countingDown; }, get records() { return records; }, askName, saveName,
+  set score(v) { score = v; }, set qNum(v) { qNum = v; }, set mistakes(v) { mistakes = v; }};
 }
 </script>
 </body>

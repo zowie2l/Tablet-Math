@@ -16,9 +16,29 @@ pen or marker, and a friendly mascot called Zip reads the questions out loud.
 - 3-2-1-Go countdown, and the question voice starts together with the question
 - Quiz clock that pauses while answers are being read and checked
 - Hints, rocket progress bar, confetti and a star rating at the end
+- **Record board**: after the 10th question the player types a name with big
+  on-screen letter keys (or a keyboard). The fastest 10 are shown on the board.
+  The last name is filled in already, so the same child just taps Save; typing
+  a new letter replaces it
 - Voice: espeak-ng on the Pi, the built-in Windows voice on a laptop
 - Optional physical Start / Hint / Clear push buttons on the Pi's GPIO pins
 - Two-finger swipe to clear (multi-touch frames), touchpad swipe or Delete key on a laptop
+
+## Get the app
+
+- **Windows:** download `TabletMath.exe` from the
+  [app release page](https://github.com/zowie2l/Tablet-Math/releases/tag/app) and
+  double-click it. It is rebuilt by GitHub automatically every time `Tab.py` changes.
+  If Windows says it protected your PC, click **More info → Run anyway** (the app is not signed).
+- **Raspberry Pi:** `bash ~/Tablet-Math/pi/install_app.sh` puts a Tablet Math icon in
+  the menu (Education) and on the desktop. It still updates itself from GitHub.
+- **Phone / tablet:** open the web version (below) and choose **Install app**
+  (Android, Chrome, Edge) or **Share → Add to Home Screen** (iPhone, iPad). It then
+  opens full screen from its own icon and works with no internet.
+
+Where records are kept: Windows `%APPDATA%\TabletMath\records.json`, Pi
+`~/.local/share/tablet-math/records.json` (outside the code folder, so updates never
+wipe them), web version in the browser on that device.
 
 ## Play it in a browser
 
@@ -37,6 +57,9 @@ is live at `https://<your-username>.github.io/tablet-math/`.
 |---|---|
 | `Tab.py` | The quiz app (Raspberry Pi / Windows) |
 | `index.html` | The quiz as a web page (GitHub Pages) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Make the web page installable and work offline |
+| `.github/workflows/windows-app.yml` | Builds `TabletMath.exe` on GitHub |
+| `pi/install_app.sh` | Menu and desktop icon on the Pi |
 | `button_test.py` | Checks the GPIO push buttons |
 | `touch_calibrate.py`, `touch_check.py`, `touch_probe.py` | Touchscreen calibration and checks on the Pi |
 | `touch_test_win.py` | Windows: shows exactly what the IR touch frame sends |
@@ -71,6 +94,7 @@ python Tab.py
 - Write the answer, then tap **Check** (or press Enter). You can also type digits.
 - **Hint** gives a bigger clue each time. **Clear**, a scribble, or Delete clears the pad.
 - Keyboard: S = start, H = hint, Q = quit, Esc = leave full screen.
+  On the name screen every key types a letter; Enter saves.
 
 ## Push button wiring (optional)
 

@@ -8,6 +8,7 @@ cat > "$HOME/.config/autostart/tablet-math.desktop" <<DESKTOP
 Type=Application
 Name=Tablet Math
 Exec=$DIR/start_quiz.sh
+Icon=$DIR/../icons/icon-192.png
 Terminal=false
 DESKTOP
 echo "Done. Tablet Math will update and start every time the Pi boots."

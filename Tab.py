@@ -36,7 +36,9 @@ Design notes
 
 from __future__ import annotations
 
+import datetime
 import hashlib
+import json
 import math
 import os
 import queue
@@ -144,6 +146,62 @@ QUESTION_COUNT = 10
 STAR_COUNT = 10
 MAX_NUMBER = 100  # no number in a question or answer goes above this
 BASE_WIDTH, BASE_HEIGHT = 800, 480
+
+# Record board: after the 10th question the player types a name, and the
+# result is kept in a small file in the user's own folder (not in the code
+# folder, so updates from GitHub never wipe it).
+NAME_MAX = 12            # letters in a name
+RECORDS_SHOWN = 10       # rows on the record board
+RECORDS_KEPT = 200       # results kept in the file
+KEYBOARD_ROWS = ("ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ")
+
+
+def records_path() -> str:
+    """Windows: %APPDATA%\\TabletMath\\records.json
+    Pi / Linux: ~/.local/share/tablet-math/records.json"""
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "TabletMath", "records.json")
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "tablet-math", "records.json")
+
+
+def load_records() -> tuple[list[dict], str]:
+    """Returns (records, last name typed)."""
+    try:
+        with open(records_path(), encoding="utf-8") as file:
+            data = json.load(file)
+    except (OSError, ValueError):
+        return [], ""
+    if not isinstance(data, dict):
+        return [], ""
+    records = [r for r in data.get("records", [])
+               if isinstance(r, dict) and isinstance(r.get("name"), str)
+               and isinstance(r.get("seconds"), (int, float))]
+    last = data.get("last_name", "")
+    return sort_records(records), last if isinstance(last, str) else ""
+
+
+def sort_records(records: list[dict]) -> list[dict]:
+    """Fastest first; fewer mistakes wins a tie, then whoever did it first."""
+    return sorted(records, key=lambda r: (r.get("seconds", 0), r.get("mistakes", 0),
+                                          r.get("when", "")))
+
+
+def save_records(records: list[dict], last_name: str) -> bool:
+    path = records_path()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        temp = path + ".tmp"
+        with open(temp, "w", encoding="utf-8") as file:
+            json.dump({"records": records[:RECORDS_KEPT], "last_name": last_name},
+                      file, indent=1)
+        os.replace(temp, path)
+        return True
+    except OSError as error:
+        print(f"Could not save the record board: {error}", file=sys.stderr)
+        return False
 
 COLORS = {
     "background": "#0B1026",
@@ -1241,6 +1299,7 @@ class MathsQuiz:
         self.root.minsize(320, 240)
         self.root.configure(bg=COLORS["background"])
         self.windowed_geometry = "800x480"
+        self._set_window_icon()
 
         available = set(tkfont.families(self.root))
         self.font_family = next(
@@ -1280,6 +1339,13 @@ class MathsQuiz:
         self.upcoming_question: tuple[int, str, int, int] | None = None
         self.reader = DigitReader()
         self.reading = False
+        # Record board
+        self.records, self.player_name = load_records()
+        self.name_text = ""
+        self.name_prefilled = False   # last player's name shown, replaced by typing
+        self.pending_result: dict | None = None
+        self.last_record: dict | None = None
+        self.records_back_to = "welcome"
         # Quiz clock: time counted so far, and when it last started (None = paused).
         self.clock_total = 0.0
         self.clock_since: float | None = None
@@ -1346,6 +1412,18 @@ class MathsQuiz:
         self.root.after_idle(self._enter_fullscreen)
         self.root.after(100, self._process_events)
 
+    def _set_window_icon(self) -> None:
+        """Zip's face on the title bar / taskbar (also inside the Windows app)."""
+        folder = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(folder, "icons", "icon-192.png")
+        try:
+            if sys.platform == "win32" and os.path.exists(path[:-12] + "icon.ico"):
+                self.root.iconbitmap(default=path[:-12] + "icon.ico")
+            self.window_icon = tk.PhotoImage(file=path)
+            self.root.iconphoto(True, self.window_icon)
+        except (tk.TclError, OSError):
+            pass
+
     def _setup_gpio_buttons(self) -> None:
         """Physical Start/Hint button modules. They run in a GPIO thread, so they
         only post an event; the Tk loop does the real work in _process_events."""
@@ -1401,6 +1479,8 @@ class MathsQuiz:
         self._build_welcome_screen()
         self._build_question_screen()
         self._build_result_screen()
+        self._build_name_screen()
+        self._build_records_screen()
         self.show_screen("welcome")
 
     def _new_screen(self, name: str) -> tk.Frame:
@@ -1451,7 +1531,11 @@ class MathsQuiz:
         self.start_button = self._action_button(
             content, "Start", self.start_quiz, COLORS["green"])
         self.start_button.configure(bg=panel)
-        self.start_button.pack(pady=(6, 14))
+        self.start_button.pack(pady=(6, 8))
+        self.welcome_records_button = self._action_button(
+            content, "Record board", lambda: self.show_records("welcome"), COLORS["yellow"])
+        self.welcome_records_button.configure(bg=panel)
+        self.welcome_records_button.pack(pady=(0, 12))
 
         self.status_label = tk.Label(
             content,
@@ -1828,7 +1912,9 @@ class MathsQuiz:
                                      justify="center")
         self.result_label.pack()
         self.result_time_label = tk.Label(content, text="", fg=COLORS["blue"], bg=panel)
-        self.result_time_label.pack(pady=(0, 6))
+        self.result_time_label.pack(pady=(0, 2))
+        self.result_rank_label = tk.Label(content, text="", fg=COLORS["green"], bg=panel)
+        self.result_rank_label.pack(pady=(0, 6))
         columns = tk.Frame(content, bg=panel)
         columns.pack()
         self.review_left = tk.Label(columns, text="", fg=COLORS["text"], bg=panel,
@@ -1838,13 +1924,235 @@ class MathsQuiz:
                                      justify="left", anchor="n")
         self.review_right.pack(side="left", anchor="n")
         self.review_label = self.review_left
+        result_buttons = tk.Frame(content, bg=panel)
+        result_buttons.pack(pady=(10, 4))
         self.again_button = self._action_button(
-            content, "Play again", self.start_quiz, COLORS["green"])
+            result_buttons, "Play again", self.start_quiz, COLORS["green"])
         self.again_button.configure(bg=panel)
-        self.again_button.pack(pady=(10, 4))
+        self.again_button.pack(side="left", padx=(0, 12))
+        self.result_records_button = self._action_button(
+            result_buttons, "Record board", lambda: self.show_records("result"),
+            COLORS["yellow"])
+        self.result_records_button.configure(bg=panel)
+        self.result_records_button.pack(side="left")
         self.result_confetti = Confetti(self.result_backdrop, self.root)
         self.result_zip = Mascot(self.result_backdrop, 100, 260, 50, "zip_result")
         self.result_backdrop.bind("<Configure>", self._on_result_resize)
+
+    # ------------------------------------------------- name + record board
+    def _build_name_screen(self) -> None:
+        """After the 10th question: type a name with the big on-screen keys
+        (or a keyboard) for the record board."""
+        screen = self._new_screen("name")
+        self.name_backdrop, content, self.name_sky = self._card(screen, "name")
+        self.name_content = content
+        panel = COLORS["panel"]
+        content.configure(padx=22, pady=8)
+        self.name_headline = tk.Label(content, text="You did it!", fg=COLORS["yellow"], bg=panel)
+        self.name_headline.pack()
+        self.name_prompt = tk.Label(content, text="Type your name for the record board",
+                                    fg=COLORS["text"], bg=panel)
+        self.name_prompt.pack(pady=(0, 6))
+        self.name_box = tk.Label(content, text="", fg=COLORS["ink"], bg=COLORS["paper"],
+                                 width=NAME_MAX + 2, highlightthickness=4,
+                                 highlightbackground=COLORS["blue"])
+        self.name_box.pack(pady=(0, 8))
+        self.name_keys: list[PillButton] = []
+        for row in KEYBOARD_ROWS:
+            line = tk.Frame(content, bg=panel)
+            line.pack(pady=(0, 4))
+            for letter in row:
+                key = PillButton(line, letter, lambda c=letter: self._press_name_key(c),
+                                 COLORS["blue"], self.font_family, panel)
+                key.pack(side="left", padx=2)
+                self.name_keys.append(key)
+        bottom = tk.Frame(content, bg=panel)
+        bottom.pack(pady=(4, 2))
+        self.name_space = self._action_button(bottom, "Space",
+                                              lambda: self._press_name_key(" "),
+                                              COLORS["blue"])
+        self.name_delete = self._action_button(bottom, "Delete", self._delete_name_letter,
+                                               COLORS["pink"])
+        self.name_skip = self._action_button(bottom, "Skip", self._skip_name,
+                                             COLORS["purple"])
+        self.name_save = self._action_button(bottom, "Save", self._save_name,
+                                             COLORS["green"])
+        for button in (self.name_space, self.name_delete, self.name_skip, self.name_save):
+            button.configure(bg=panel)
+            button.pack(side="left", padx=4)
+        self.name_backdrop.bind("<Configure>", self._on_name_resize)
+
+    def _on_name_resize(self, event: tk.Event) -> None:
+        self.name_sky.resize(event.width, event.height)
+        self._layout_name()
+
+    def _layout_name(self) -> None:
+        if self.name_backdrop.winfo_width() < 50:
+            return
+        self._draw_card_plate(self.name_backdrop, self.name_content,
+                              int(12 * self.scale), COLORS["green"])
+
+    def _draw_name(self) -> None:
+        if self.name_prefilled and self.name_text:
+            # The last player's name, shown "selected": a new letter replaces it.
+            self.name_box.configure(text=self.name_text, bg=COLORS["blue"],
+                                    fg=COLORS["background"])
+        else:
+            self.name_box.configure(text=self.name_text + "|", bg=COLORS["paper"],
+                                    fg=COLORS["ink"])
+
+    def _type_name_char(self, char: str, auto_case: bool = False) -> str | None:
+        if self.screen != "name":
+            return None
+        if not char or not (char.isalnum() or char in " -'"):
+            return None
+        if self.name_prefilled:
+            self.name_text, self.name_prefilled = "", False
+        if char == " " and (not self.name_text or self.name_text.endswith(" ")):
+            self._draw_name()
+            return "break"
+        if len(self.name_text) < NAME_MAX:
+            starts_word = not self.name_text or self.name_text.endswith((" ", "-"))
+            if auto_case:
+                char = char.upper() if starts_word else char.lower()
+            elif starts_word:
+                char = char.upper()
+            self.name_text += char
+        self._draw_name()
+        return "break"
+
+    def _press_name_key(self, char: str) -> None:
+        self._type_name_char(char, auto_case=True)
+
+    def _delete_name_letter(self) -> None:
+        if self.name_prefilled:
+            self.name_text, self.name_prefilled = "", False
+        else:
+            self.name_text = self.name_text[:-1]
+        self._draw_name()
+
+    def _finish_quiz(self) -> None:
+        """All 10 done: ask for a name before showing the result."""
+        self._pause_clock()
+        elapsed = self._clock_seconds()
+        self.operation = None
+        self.pending_result = {
+            "seconds": round(elapsed, 1),
+            "score": self.score,
+            "mistakes": self.mistakes,
+            "stars": self.speed_stars(elapsed),
+        }
+        self.name_text = self.player_name
+        self.name_prefilled = bool(self.player_name)
+        self.name_headline.configure(
+            text=f"You did it!  {self.score} / {QUESTION_COUNT} in {self.format_time(elapsed)}")
+        self._draw_name()
+        self.show_screen("name")
+        self._speak("You did it! Type your name for the record board.")
+
+    def _save_name(self) -> None:
+        if self.screen != "name" or self.pending_result is None:
+            return
+        name = " ".join(self.name_text.split())[:NAME_MAX] or "Player"
+        record = dict(self.pending_result, name=name,
+                      when=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
+        self.records = sort_records(self.records + [record])[:RECORDS_KEPT]
+        self.player_name = name
+        saved = save_records(self.records, name)
+        self.last_record = record if any(r is record for r in self.records) else None
+        self._show_result(saved=saved)
+
+    def _skip_name(self) -> None:
+        if self.screen != "name":
+            return
+        self.last_record = None
+        self._show_result(saved=None)
+
+    def _record_rank(self, record: dict | None) -> int | None:
+        for index, item in enumerate(self.records):
+            if item is record:
+                return index + 1
+        return None
+
+    def _build_records_screen(self) -> None:
+        screen = self._new_screen("records")
+        self.records_backdrop, content, self.records_sky = self._card(screen, "records")
+        self.records_content = content
+        panel = COLORS["panel"]
+        content.configure(padx=26, pady=8)
+        self.records_title = tk.Label(content, text="Record board", fg=COLORS["yellow"], bg=panel)
+        self.records_title.pack()
+        self.records_sub = tk.Label(content, text="Fastest to finish all 10",
+                                    fg=COLORS["muted"], bg=panel)
+        self.records_sub.pack(pady=(0, 6))
+        self.records_table = tk.Frame(content, bg=panel)
+        self.records_table.pack()
+        buttons = tk.Frame(content, bg=panel)
+        buttons.pack(pady=(10, 4))
+        self.records_play = self._action_button(buttons, "Play", self.start_quiz,
+                                                COLORS["green"])
+        self.records_back = self._action_button(buttons, "Back", self._records_go_back,
+                                                COLORS["purple"])
+        for button in (self.records_play, self.records_back):
+            button.configure(bg=panel)
+            button.pack(side="left", padx=6)
+        self.records_backdrop.bind("<Configure>", self._on_records_resize)
+
+    def _on_records_resize(self, event: tk.Event) -> None:
+        self.records_sky.resize(event.width, event.height)
+        self._layout_records()
+
+    def _layout_records(self) -> None:
+        if self.records_backdrop.winfo_width() < 50:
+            return
+        self._draw_card_plate(self.records_backdrop, self.records_content,
+                              int(12 * self.scale), COLORS["yellow"])
+
+    def _fill_records_table(self) -> None:
+        table = self.records_table
+        for child in table.winfo_children():
+            child.destroy()
+        panel = COLORS["panel"]
+        rows = self.records[:RECORDS_SHOWN]
+        if not rows:
+            tk.Label(table, text="No records yet.\nFinish a quiz to get on the board!",
+                     fg=COLORS["text"], bg=panel, font=self._font(18),
+                     justify="center").grid(row=0, column=0, pady=12)
+            return
+        headings = ("", "Name", "Time", "Stars", "Mistakes", "Day")
+        for column, heading in enumerate(headings):
+            tk.Label(table, text=heading, fg=COLORS["muted"], bg=panel,
+                     font=self._font(13)).grid(row=0, column=column, padx=8 * self.scale,
+                                               sticky="w")
+        medal = (COLORS["yellow"], "#D7DEF5", COLORS["orange"])
+        for index, record in enumerate(rows):
+            newest = record is self.last_record
+            color = COLORS["green"] if newest else (
+                medal[index] if index < 3 else COLORS["text"])
+            mistakes = int(record.get("mistakes", 0))
+            cells = (f"{index + 1}.", str(record.get("name", "")),
+                     self.format_time(float(record.get("seconds", 0))),
+                     f"{int(record.get('stars', 0))}/{STAR_COUNT}",
+                     "none" if mistakes == 0 else str(mistakes),
+                     str(record.get("when", ""))[:10])
+            for column, text in enumerate(cells):
+                tk.Label(table, text=text, fg=color, bg=panel,
+                         font=self._font(16 if column < 3 else 14,
+                                         "bold" if newest or column < 3 else "normal")
+                         ).grid(row=index + 1, column=column, padx=8 * self.scale,
+                                sticky="e" if column == 0 else "w")
+
+    def show_records(self, back_to: str = "welcome") -> None:
+        if self.counting_down:
+            return
+        self.records_back_to = back_to
+        self._fill_records_table()
+        self.show_screen("records")
+        self._layout_records()
+
+    def _records_go_back(self) -> None:
+        self.show_screen(self.records_back_to if self.records_back_to in self.screens
+                         else "welcome")
 
     def _on_result_resize(self, event: tk.Event) -> None:
         self.result_sky.resize(event.width, event.height)
@@ -1894,7 +2202,10 @@ class MathsQuiz:
 
     # ------------------------------------------------------------ key handlers
     def _handle_enter_key(self, _event: tk.Event) -> str | None:
-        if self.screen in {"review", "result"}:
+        if self.screen == "name":
+            self._save_name()
+            return "break"
+        if self.screen in {"review", "result", "records"}:
             self.start_quiz()
             return "break"
         if self.screen == "question":
@@ -1904,6 +2215,8 @@ class MathsQuiz:
 
     def _handle_digit_key(self, event: tk.Event) -> str | None:
         """Typing on a keyboard writes the digits into the answer pad."""
+        if self.screen == "name":
+            return self._type_name_char(event.char)
         if (self.screen != "question" or self.feedback_pending or self.reading
                 or self.counting_down):
             return None
@@ -1924,6 +2237,9 @@ class MathsQuiz:
         return "break"
 
     def _handle_backspace(self, _event: tk.Event) -> str | None:
+        if self.screen == "name":
+            self._delete_name_letter()
+            return "break"
         if self.screen == "question" and not self.feedback_pending and not self.reading:
             if self.typed_text:
                 self.typed_text = self.typed_text[:-1]
@@ -1950,6 +2266,8 @@ class MathsQuiz:
             self.show_screen("welcome")
         elif self.screen in {"review", "result"}:
             self.show_screen("welcome")
+        elif self.screen == "records":
+            self._records_go_back()
 
     def _on_pointer_motion(self, event: tk.Event) -> None:
         now = time.monotonic()
@@ -1988,6 +2306,8 @@ class MathsQuiz:
         elif name == "welcome":
             self.welcome_zip.set_mood("happy")
             self.root.focus_set()
+        elif name in {"name", "records"}:
+            self.root.focus_set()
         elif name == "result":
             self.root.focus_set()
             self.result_zip.set_mood("cheer")
@@ -2009,6 +2329,10 @@ class MathsQuiz:
             self._layout_welcome()
         elif self.screen == "result":
             self._layout_result()
+        elif self.screen == "name":
+            self._layout_name()
+        elif self.screen == "records":
+            self._layout_records()
         elif self.screen == "question":
             self._draw_progress()
             self._render_question()
@@ -2024,6 +2348,12 @@ class MathsQuiz:
         elif self.screen == "result":
             if t % 2 == 0:
                 self.result_sky.step()
+        elif self.screen == "name":
+            if t % 2 == 0:
+                self.name_sky.step()
+        elif self.screen == "records":
+            if t % 2 == 0:
+                self.records_sky.step()
         self.animation_after_id = self.root.after(TICK_MS, self._tick)
 
     def _tick_welcome(self, t: int) -> None:
@@ -2121,6 +2451,9 @@ class MathsQuiz:
         self.root.update_idletasks()
 
     def _quit_hotkey(self, _event: tk.Event | None = None) -> str:
+        if self.screen == "name" and _event is not None:
+            self._type_name_char(_event.char)
+            return "break"
         self.close()
         return "break"
 
@@ -2172,11 +2505,34 @@ class MathsQuiz:
         self.review_left.configure(font=f(15))
         self.review_right.configure(font=f(15))
         self.result_stars.configure(width=int(420 * new_scale), height=int(44 * new_scale))
+        self.result_rank_label.configure(font=f(16))
+        self.welcome_records_button.resize(int(18 * new_scale), int(38 * new_scale))
+        self.result_records_button.resize(int(24 * new_scale), int(48 * new_scale))
+        # Name screen: big square letter keys that fit the screen.
+        self.name_headline.configure(font=f(24))
+        self.name_prompt.configure(font=f(17))
+        self.name_box.configure(font=f(30))
+        key_h = max(28, int(min(46 * new_scale, height * 0.095)))
+        key_px = int(key_h * 0.52)
+        for key in self.name_keys:
+            key.resize(key_px, key_h, int(key_h * 1.18))
+        for button in (self.name_space, self.name_delete, self.name_skip, self.name_save):
+            button.resize(int(key_h * 0.5), key_h)
+        self.records_title.configure(font=f(28))
+        self.records_sub.configure(font=f(15))
+        self.records_play.resize(int(24 * new_scale), int(48 * new_scale))
+        self.records_back.resize(int(24 * new_scale), int(48 * new_scale))
+        if self.screen == "records":
+            self._fill_records_table()
         if self.screen == "welcome":
             self._draw_bubbles()
             self._layout_welcome()
         elif self.screen == "result":
             self._layout_result()
+        elif self.screen == "name":
+            self._layout_name()
+        elif self.screen == "records":
+            self._layout_records()
         elif self.screen == "question":
             self._draw_progress()
             self._render_question()
@@ -2255,12 +2611,16 @@ class MathsQuiz:
 
     def _handle_start_hotkey(self, _event: tk.Event) -> str | None:
         """S starts (or restarts) the game; it is not shown on the welcome screen."""
-        if self.screen in {"welcome", "result"}:
+        if self.screen == "name":
+            return self._type_name_char(_event.char)
+        if self.screen in {"welcome", "result", "records"}:
             self.start_quiz()
             return "break"
         return None
 
     def _handle_hint_hotkey(self, _event: tk.Event) -> str | None:
+        if self.screen == "name":
+            return self._type_name_char(_event.char)
         if self.screen == "question":
             self.request_hint()
             return "break"
@@ -2374,7 +2734,7 @@ class MathsQuiz:
 
     def _next_question(self) -> None:
         if self.question_number >= QUESTION_COUNT:
-            self._show_result()
+            self._finish_quiz()
             return
 
         self.question_number += 1
@@ -3025,8 +3385,10 @@ class MathsQuiz:
                         text=f"{message} You can type your answer.", fg=COLORS["yellow"])
             elif event_type == "gpio_start":
                 print("Start button pressed", file=sys.stderr)
-                if self.screen in {"welcome", "result"}:
+                if self.screen in {"welcome", "result", "records"}:
                     self.start_quiz()
+                elif self.screen == "name":
+                    self._save_name()
             elif event_type == "gpio_hint":
                 print("Hint button pressed", file=sys.stderr)
                 if self.screen == "question":
@@ -3147,31 +3509,56 @@ class MathsQuiz:
             return f"Think: what number times {second} makes {first}?"
         return f"Skip-count by {second} until you reach {first}, then count the jumps."
 
-    def _show_result(self) -> None:
+    def _show_result(self, saved: bool | None = None) -> None:
         self._pause_clock()
-        elapsed = self._clock_seconds()
+        result = self.pending_result or {}
+        elapsed = float(result.get("seconds", self._clock_seconds()))
         self.operation = None
         stars = self.speed_stars(elapsed)
         if stars >= 10:
-            headline = "Lightning fast!"
+            headline = "Lightning fast"
         elif stars >= 8:
-            headline = "Superstar!"
+            headline = "Superstar"
         elif stars >= 5:
-            headline = "Great job!"
+            headline = "Great job"
         else:
-            headline = "Nice work! Beat your time!"
+            headline = "Nice work"
+        name = self.last_record.get("name") if self.last_record else (
+            self.player_name if saved else "")
+        headline = f"{headline}, {name}!" if name else f"{headline}!"
+        if stars < 5:
+            headline += " Beat your time!"
         mistakes = "no mistakes" if self.mistakes == 0 else (
             f"{self.mistakes} mistake" + ("" if self.mistakes == 1 else "s"))
         self.result_message.configure(text=headline)
         self.result_label.configure(text=f"{self.score} / {QUESTION_COUNT}")
         self.result_time_label.configure(
             text=f"Time {self.format_time(elapsed)}  -  {stars} of {STAR_COUNT} stars  -  {mistakes}")
+        rank = self._record_rank(self.last_record)
+        if saved is None:
+            rank_text, rank_color = "", COLORS["muted"]
+        elif rank == 1:
+            rank_text, rank_color = "NEW RECORD! Number 1 on the record board!", COLORS["green"]
+        elif rank is not None and rank <= RECORDS_SHOWN:
+            rank_text, rank_color = f"You are number {rank} on the record board!", COLORS["green"]
+        elif rank is not None:
+            rank_text, rank_color = f"Saved! You are number {rank}. Go faster to reach the top {RECORDS_SHOWN}!", COLORS["blue"]
+        else:
+            rank_text, rank_color = "Saved!", COLORS["blue"]
+        if saved is False:
+            rank_text, rank_color = "Could not save the record board (see terminal).", COLORS["yellow"]
+        self.result_rank_label.configure(text=rank_text, fg=rank_color)
         half = (len(self.question_history) + 1) // 2
         self.review_left.configure(text="\n".join(self.question_history[:half]))
         self.review_right.configure(text="\n".join(self.question_history[half:]))
+        self.pending_result = None
         self.show_screen("result")
         self._draw_result_stars(stars)
         self._layout_result()
+        if rank == 1 and saved:
+            self._speak(f"New record! Well done {name}!")
+        elif name:
+            self._speak(f"Well done {name}!")
 
     def close(self) -> None:
         self._stop_speaking()
