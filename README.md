@@ -1,0 +1,63 @@
+# Tablet Math Quiz
+
+A touchscreen maths quiz for kids, made for a Raspberry Pi with an IR touch frame
+(it also runs on a Windows laptop for testing). Kids answer by writing with a finger,
+pen or marker, and a friendly mascot called Zip reads the questions out loud.
+
+## Features
+
+- 10 mixed questions (+ − × ÷) that get harder: Easy, Medium, Hard, Very hard
+- **Handwriting reader** built in (pure Python, no Tesseract): reads messy digits quickly
+- **Live reading**: the "?" box shows what is being read while the child writes
+- Write anywhere on the screen; the ink lands in the answer pad
+- **Scribble to erase**: scratch back and forth over the writing to clear it
+- Correct answers stay on the pad (faded) until scribbled away, like ink on the glass
+- Broken marker strokes are joined automatically
+- 3-2-1-Go countdown, and the question voice starts together with the question
+- Quiz clock that pauses while answers are being read and checked
+- Hints, rocket progress bar, confetti and a star rating at the end
+- Voice: espeak-ng on the Pi, the built-in Windows voice on a laptop
+- Optional physical Start / Hint / Clear push buttons on the Pi's GPIO pins
+- Two-finger swipe to clear (multi-touch frames), touchpad swipe or Delete key on a laptop
+
+## Files
+
+| File | What it does |
+|---|---|
+| `Tab.py` | The quiz app |
+| `button_test.py` | Checks the GPIO push buttons |
+| `touch_calibrate.py`, `touch_check.py`, `touch_probe.py` | Touchscreen calibration and checks on the Pi |
+| `touch_test_win.py` | Windows: shows exactly what the IR touch frame sends |
+
+## Run it
+
+**Raspberry Pi**
+
+```
+sudo apt install python3-tk espeak-ng alsa-utils python3-gpiozero python3-lgpio python3-evdev
+python3 Tab.py
+```
+
+**Windows laptop**
+
+```
+python Tab.py
+```
+
+## Controls
+
+- Write the answer, then tap **Check** (or press Enter). You can also type digits.
+- **Hint** gives a bigger clue each time. **Clear**, a scribble, or Delete clears the pad.
+- Keyboard: S = start, H = hint, Q = quit, Esc = leave full screen.
+
+## Push button wiring (optional)
+
+| Button | OUT | GND | VCC |
+|---|---|---|---|
+| Start | pin 29 (GPIO5) | pin 30 | pin 32 (GPIO12) |
+| Hint | pin 31 (GPIO6) | pin 34 | pin 33 (GPIO13) |
+| Clear | pin 37 (GPIO26) | pin 39 | pin 35 (GPIO19) |
+
+For the Clear button set `CLEAR_PIN = 26` and `CLEAR_POWER_PIN = 19` near the top of `Tab.py`.
+Other settings (scribble sensitivity, stroke joining, keeping correct answers) are
+also at the top of `Tab.py`.
