@@ -50,6 +50,16 @@ sudo apt install python3-tk espeak-ng alsa-utils python3-gpiozero python3-lgpio 
 python3 Tab.py
 ```
 
+**Auto-update and auto-start on the Pi** (gets the newest code from GitHub at every boot)
+
+```
+git clone https://github.com/zowie2l/Tablet-Math.git ~/Tablet-Math
+bash ~/Tablet-Math/pi/install_autostart.sh
+```
+
+After that, push changes to GitHub and simply restart the Pi (or run
+`~/Tablet-Math/pi/start_quiz.sh`). With no internet it starts the copy it already has.
+
 **Windows laptop**
 
 ```
