@@ -477,25 +477,50 @@ document.addEventListener("pointermove", e => {
 
 /* ---------- voice ---------- */
 const Voice = {
-  on: true, voice: null,
+  on: true, voice: null, unlocked: false, last: null,
+  ok: "speechSynthesis" in window && "SpeechSynthesisUtterance" in window,
   choose() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    this.voice = vs.find(v => /female|samantha|zira|google us english|aria|jenny/i.test(v.name)) || vs[0] || null;
+    try {
+      const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+      this.voice = vs.find(v => v.localService && /female|samantha|karen|zira|aria|jenny/i.test(v.name))
+        || vs.find(v => v.localService) || vs[0] || null;
+    } catch (e) {}
+  },
+  // Phones only allow speech that starts from a tap: call this inside one.
+  unlock() {
+    if (!this.ok || this.unlocked) return;
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); this.unlocked = true; } catch (e) {}
   },
   say(text, interrupt = true) {
-    if (!this.on || !("speechSynthesis" in window)) return;
+    if (!this.on || !this.ok) return;
+    const go = () => {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = this.voice ? this.voice.lang : "en-US"; u.rate = .95; u.pitch = 1.15;
+        if (this.voice) u.voice = this.voice;
+        this.last = u;               // keeps it alive (some browsers drop it otherwise)
+        speechSynthesis.speak(u); speechSynthesis.resume();
+      } catch (e) {}
+    };
     try {
-      if (interrupt) speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = .95; u.pitch = 1.15; if (this.voice) u.voice = this.voice;
-      speechSynthesis.speak(u);
+      // Speaking straight after cancel() is silently dropped on many phones,
+      // so only cancel when something is playing, and wait a moment after it.
+      if (interrupt && (speechSynthesis.speaking || speechSynthesis.pending)) { speechSynthesis.cancel(); setTimeout(go, 80); }
+      else go();
     } catch (e) {}
   },
 };
-if ("speechSynthesis" in window) { Voice.choose(); speechSynthesis.onvoiceschanged = () => Voice.choose(); }
+if (Voice.ok) { Voice.choose(); try { speechSynthesis.addEventListener("voiceschanged", () => Voice.choose()); } catch (e) {} }
 const SPEAKER = on => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9l5 6M21 9l-5 6"/>'}</svg>`;
-$("mute").innerHTML = SPEAKER(true);
-$("mute").onclick = () => { Voice.on = !Voice.on; if (!Voice.on) try { speechSynthesis.cancel(); } catch (e) {} $("mute").innerHTML = SPEAKER(Voice.on); };
+$("mute").innerHTML = SPEAKER(Voice.ok);
+$("mute").onclick = () => {
+  if (!Voice.ok) { say("Sound doesn't work in this app. Open the game in Chrome or Safari to hear Zip.", "info"); return; }
+  Voice.on = !Voice.on; if (!Voice.on) try { speechSynthesis.cancel(); } catch (e) {}
+  else { Voice.unlock(); Voice.say("Sound is on!"); }
+  $("mute").innerHTML = SPEAKER(Voice.on);
+};
+if (!Voice.ok) document.querySelector(".tip").textContent =
+  "Sound doesn't work in this app or browser. To hear Zip, open the game in Chrome or Safari.";
 
 /* ---------- confetti ---------- */
 const cv = $("confetti"), cx = cv.getContext("2d");
@@ -610,6 +635,7 @@ function shake() { const eq = $("eq"); eq.classList.remove("shake", "in"); void 
 /* ---------- countdown ---------- */
 function startQuiz() {
   if (countingDown) return;
+  Voice.unlock();     // the Start tap lets phones play speech from now on
   playing = true; qNum = 0; score = 0; streak = 0; mistakes = 0; history = []; upcoming = null; current = null;
   feedbackPending = false; boxState = null; token++;
   clock.reset(); show("game"); clearPad(true); setTop(); drawTrack(); renderEq();
@@ -622,7 +648,7 @@ function startQuiz() {
     if (i >= steps.length) { $("count").classList.remove("on"); countingDown = false; nextQuestion(); return; }
     const [t, c] = steps[i];
     $("count").innerHTML = `<div class="${t === "Go!" ? "go" : ""}" style="--c:${c}">${t}</div>`;
-    $("count").classList.add("on"); Voice.say(t);
+    $("count").classList.add("on"); Voice.say(t, i > 0);   // "3" plays inside the Start tap
     setTimeout(() => step(i + 1), 850);
   };
   step(0);
