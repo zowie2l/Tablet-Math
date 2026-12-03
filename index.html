@@ -56,6 +56,8 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
   background-image:linear-gradient(rgba(255,255,255,.32) 0 42%,transparent 42%)}
 .pill:active{transform:translateY(.16em);box-shadow:0 .02em 0 color-mix(in srgb,var(--c) 62%,#000)}
 .big{font-size:clamp(30px,5vw,44px);min-height:64px}
+.music{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%}
+.music.playing svg{animation:bob 1s ease-in-out infinite}
 /* game */
 #game{grid-template-rows:auto minmax(0,1fr) auto auto;gap:clamp(6px,1.2vh,12px)}
 .top{display:flex;align-items:center;gap:10px}
@@ -141,6 +143,7 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
     <h1 id="title" aria-label="Math Quiz"></h1>
     <p class="sub">A little math magic is ready!</p>
     <button class="pill big" style="--c:var(--green)" id="startBtn">Start</button>
+    <button class="icon music" id="musicBtn" aria-label="Music on or off"></button>
     <p class="tip">Write answers with your finger, pen or mouse. Turn the sound on!</p>
   </div>
 </section>
@@ -491,11 +494,12 @@ const Voice = {
     if (!this.ok || this.unlocked) return;
     try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); this.unlocked = true; } catch (e) {}
   },
-  say(text, interrupt = true) {
-    if (!this.on || !this.ok) return;
+  say(text, interrupt = true, onstart = null) {
+    if (!this.on || !this.ok) { if (onstart) setTimeout(onstart, 0); return; }
     const go = () => {
       try {
         const u = new SpeechSynthesisUtterance(text);
+        if (onstart) u.onstart = onstart;
         u.lang = this.voice ? this.voice.lang : "en-US"; u.rate = .95; u.pitch = 1.15;
         if (this.voice) u.voice = this.voice;
         this.last = u;               // keeps it alive (some browsers drop it otherwise)
@@ -521,6 +525,61 @@ $("mute").onclick = () => {
 };
 if (!Voice.ok) document.querySelector(".tip").textContent =
   "Sound doesn't work in this app or browser. To hear Zip, open the game in Chrome or Safari.";
+
+/* ---------- start-page melody (a little music box) ---------- */
+const Music = {
+  ctx: null, master: null, timer: null, next: 0, step: 0, wanted: true, playing: false,
+  // [melody note, bass note] per eighth note; 0 = rest. MIDI numbers (60 = middle C).
+  tune: [[72,48],[76,0],[79,55],[76,0],[81,53],[79,0],[76,55],[0,0],
+         [74,53],[77,0],[81,57],[77,0],[79,55],[0,0],[0,55],[0,0],
+         [76,48],[79,0],[84,55],[79,0],[81,57],[79,0],[76,53],[72,0],
+         [74,55],[76,0],[79,50],[74,0],[72,48],[0,0],[0,0],[0,0]],
+  hz: m => 440 * Math.pow(2, (m - 69) / 12),
+  note(m, t, len, type, vol) {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.value = this.hz(m);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012);
+    g.gain.exponentialRampToValueAtTime(.0008, t + len);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + len + .05);
+  },
+  start() {
+    if (this.playing || !this.wanted || screen !== "welcome") return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      this.ctx = this.ctx || new AC();
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      this.master = this.ctx.createGain(); this.master.gain.value = .5; this.master.connect(this.ctx.destination);
+      this.next = this.ctx.currentTime + .08; this.step = 0; this.playing = true;
+      const beat = 60 / 112 / 2;      // eighth notes at 112 beats a minute
+      this.timer = setInterval(() => {
+        while (this.next < this.ctx.currentTime + .25) {
+          const [m, b] = this.tune[this.step % this.tune.length];
+          if (m) { this.note(m, this.next, .5, "triangle", .14); this.note(m + 12, this.next, .25, "sine", .03); }
+          if (b) this.note(b, this.next, .8, "sine", .12);
+          this.next += beat; this.step++;
+        }
+      }, 60);
+      this.button();
+    } catch (e) {}
+  },
+  stop() {
+    if (!this.playing) return;
+    clearInterval(this.timer); this.playing = false;
+    try { const g = this.master; g.gain.setTargetAtTime(0, this.ctx.currentTime, .08); setTimeout(() => g.disconnect(), 600); } catch (e) {}
+    this.button();
+  },
+  button() {
+    $("musicBtn").classList.toggle("playing", this.playing);
+    $("musicBtn").innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#fff"/><circle cx="17.5" cy="16" r="2.8" fill="#fff"/>${this.wanted ? "" : '<path d="M3 3l18 18" stroke="#FF5D73" stroke-width="2.6" stroke-linecap="round"/>'}</svg>`;
+  },
+};
+Music.button();
+$("musicBtn").onclick = e => { e.stopPropagation(); Music.wanted = !Music.wanted; if (Music.wanted) Music.start(); else Music.stop(); Music.button(); };
+// Browsers only allow sound after the first tap or key press, so the melody starts then.
+$("welcome").addEventListener("pointerdown", e => { if (!e.target.closest("button")) Music.start(); });
+document.addEventListener("keydown", () => { if (screen === "welcome") Music.start(); });
+setTimeout(() => Music.start(), 300);   // plays right away where the browser allows it
+document.addEventListener("visibilitychange", () => { if (document.hidden) Music.stop(); });
 
 /* ---------- confetti ---------- */
 const cv = $("confetti"), cx = cv.getContext("2d");
@@ -635,7 +694,7 @@ function shake() { const eq = $("eq"); eq.classList.remove("shake", "in"); void 
 /* ---------- countdown ---------- */
 function startQuiz() {
   if (countingDown) return;
-  Voice.unlock();     // the Start tap lets phones play speech from now on
+  Music.stop();
   playing = true; qNum = 0; score = 0; streak = 0; mistakes = 0; history = []; upcoming = null; current = null;
   feedbackPending = false; boxState = null; token++;
   clock.reset(); show("game"); clearPad(true); setTop(); drawTrack(); renderEq();
@@ -648,8 +707,18 @@ function startQuiz() {
     if (i >= steps.length) { $("count").classList.remove("on"); countingDown = false; nextQuestion(); return; }
     const [t, c] = steps[i];
     $("count").innerHTML = `<div class="${t === "Go!" ? "go" : ""}" style="--c:${c}">${t}</div>`;
-    $("count").classList.add("on"); Voice.say(t, i > 0);   // "3" plays inside the Start tap
-    setTimeout(() => step(i + 1), 850);
+    $("count").classList.add("on");
+    if (i === 0) {
+      // The first sentence can take a moment while the phone's voice wakes up,
+      // so the countdown only starts ticking once "3" is actually being said.
+      let started = false;
+      const tick = () => { if (started) return; started = true; setTimeout(() => step(1), 850); };
+      Voice.say(t, true, tick);
+      setTimeout(tick, 1600);          // never wait for ever
+    } else {
+      Voice.say(t, false);             // queued: never cuts off the number before it
+      setTimeout(() => step(i + 1), 850);
+    }
   };
   step(0);
 }
