@@ -16,8 +16,10 @@ pen or marker, and a friendly mascot called Zip reads the questions out loud.
 - 3-2-1-Go countdown, and the question voice starts together with the question
 - Quiz clock that pauses while answers are being read and checked
 - Hints, rocket progress bar, confetti and a star rating at the end
-- **Record board**: after the 10th question the player types a name with big
-  on-screen letter keys (or a keyboard). The fastest 10 are shown on the board.
+- **Record board**: after the 10th question the player writes their name with a
+  finger, one capital letter at a time, like the answers (or taps **ABC keys** for big
+  letter keys, or uses a keyboard). If a letter is read wrong, tap one of the
+  "Not right?" letters to swap it. The fastest 10 are shown on the board.
   The last name is filled in already, so the same child just taps Save; typing
   a new letter replaces it
 - Voice: espeak-ng on the Pi, the built-in Windows voice on a laptop

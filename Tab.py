@@ -151,6 +151,7 @@ BASE_WIDTH, BASE_HEIGHT = 800, 480
 # result is kept in a small file in the user's own folder (not in the code
 # folder, so updates from GitHub never wipe it).
 NAME_MAX = 12            # letters in a name
+NAME_READ_DELAY_MS = 900 # pen up this long = the letter is finished
 RECORDS_SHOWN = 10       # rows on the record board
 RECORDS_KEPT = 200       # results kept in the file
 KEYBOARD_ROWS = ("ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ")
@@ -767,6 +768,75 @@ Stroke = list[tuple[float, float]]
 Cloud = list[tuple[float, float]]
 
 
+def _letter_examples() -> list[tuple[str, list[list[tuple[float, float]]]]]:
+    """Example capital letters, y from 0 (top) to 100 (bottom). Each letter is
+    drawn in its own width; x is given as 0-100 and squeezed to that width."""
+    ex: list[tuple[str, list[list[tuple[float, float]]]]] = []
+
+    def add(letter: str, width: float, *strokes: list[tuple[float, float]]) -> None:
+        ex.append((letter, [[(x * width / 100, y) for x, y in s] for s in strokes]))
+
+    def oval(cx: float, cy: float, rx: float, ry: float, start: float, end: float,
+             steps: int = 16) -> list[tuple[float, float]]:
+        return _arc(cx, cy, rx, ry, start, end, steps)
+
+    add("A", 75, [(0, 100), (50, 0), (100, 100)], [(20, 62), (80, 62)])
+    add("A", 75, [(0, 100), (45, 0), (55, 0), (100, 100)], [(25, 55), (75, 55)])
+    add("B", 55, [(5, 0), (5, 100)],
+        [(5, 0), (60, 0), (90, 12), (90, 38), (60, 50), (5, 50)],
+        [(5, 50), (65, 50), (98, 64), (98, 88), (65, 100), (5, 100)])
+    add("B", 55, [(5, 100), (5, 0), (60, 0), (90, 12), (90, 38), (60, 50), (5, 50),
+                  (65, 50), (98, 64), (98, 88), (65, 100), (5, 100)])
+    add("C", 65, oval(55, 50, 50, 50, -40, -320))
+    add("C", 65, oval(55, 50, 50, 48, -55, -305))
+    add("D", 62, [(5, 0), (5, 100)],
+        [(5, 0), (45, 0), (85, 18), (98, 50), (85, 82), (45, 100), (5, 100)])
+    add("D", 62, [(5, 100), (5, 0), (45, 0), (85, 18), (98, 50), (85, 82), (45, 100), (5, 100)])
+    add("E", 52, [(95, 0), (5, 0), (5, 100), (95, 100)], [(5, 50), (80, 50)])
+    add("E", 52, [(5, 0), (5, 100)], [(5, 0), (95, 0)], [(5, 50), (80, 50)], [(5, 100), (95, 100)])
+    add("F", 50, [(95, 0), (5, 0), (5, 100)], [(5, 48), (80, 48)])
+    add("F", 50, [(5, 0), (5, 100)], [(5, 0), (95, 0)], [(5, 48), (80, 48)])
+    add("G", 68, oval(52, 50, 48, 50, -40, -360)[:-1]
+        + [(100, 50), (100, 62), (100, 58), (58, 58)])
+    add("G", 68, [(95, 15), (70, 1), (40, 1), (12, 18), (2, 50), (12, 84), (40, 100),
+                  (72, 98), (98, 80), (98, 55), (55, 55)])
+    add("H", 62, [(5, 0), (5, 100)], [(95, 0), (95, 100)], [(5, 50), (95, 50)])
+    add("I", 8, [(50, 0), (50, 100)])
+    add("I", 40, [(0, 0), (100, 0)], [(50, 0), (50, 100)], [(0, 100), (100, 100)])
+    add("J", 50, [(90, 0), (90, 72), (80, 92), (55, 100), (25, 96), (5, 80)])
+    add("J", 60, [(25, 0), (100, 0)], [(72, 0), (72, 75), (60, 94), (35, 100), (12, 92), (2, 76)])
+    add("K", 58, [(5, 0), (5, 100)], [(95, 0), (5, 58)], [(32, 40), (98, 100)])
+    add("K", 58, [(5, 0), (5, 100)], [(95, 0), (8, 52), (98, 100)])
+    add("L", 48, [(5, 0), (5, 100), (98, 100)])
+    add("M", 85, [(2, 100), (8, 0), (50, 62), (92, 0), (98, 100)])
+    add("M", 85, [(2, 100), (2, 0), (50, 70), (98, 0), (98, 100)])
+    add("N", 65, [(5, 100), (5, 0), (95, 100), (95, 0)])
+    add("O", 72, oval(50, 50, 50, 50, -90, 270, 20))
+    add("O", 60, oval(50, 50, 50, 50, -100, 260, 20))
+    add("P", 52, [(5, 0), (5, 100)], [(5, 0), (60, 0), (95, 14), (95, 38), (60, 52), (5, 52)])
+    add("P", 52, [(5, 100), (5, 0), (60, 0), (95, 14), (95, 38), (60, 52), (5, 52)])
+    add("Q", 75, oval(50, 47, 50, 47, -90, 270, 20), [(58, 72), (100, 100)])
+    add("Q", 75, oval(50, 47, 50, 47, -90, 270, 20), [(62, 80), (98, 104)])
+    add("R", 56, [(5, 0), (5, 100)],
+        [(5, 0), (60, 0), (95, 14), (95, 38), (60, 52), (5, 52)], [(45, 52), (98, 100)])
+    add("R", 56, [(5, 100), (5, 0), (60, 0), (95, 14), (95, 38), (60, 52), (5, 52), (98, 100)])
+    add("S", 56, [(95, 14), (70, 1), (30, 1), (5, 16), (8, 36), (50, 50), (92, 64),
+                  (98, 86), (72, 100), (30, 100), (2, 86)])
+    add("S", 56, [(92, 10), (60, 0), (20, 4), (6, 22), (22, 40), (60, 52), (94, 68),
+                  (90, 90), (55, 100), (5, 92)])
+    add("T", 66, [(0, 0), (100, 0)], [(50, 0), (50, 100)])
+    add("U", 62, [(5, 0), (5, 68), (18, 92), (50, 100), (82, 92), (95, 68), (95, 0)])
+    add("U", 62, [(5, 0), (5, 68), (18, 92), (50, 100), (82, 92), (95, 68), (95, 0), (95, 100)])
+    add("V", 70, [(0, 0), (50, 100), (100, 0)])
+    add("W", 95, [(0, 0), (22, 100), (50, 30), (78, 100), (100, 0)])
+    add("W", 95, [(0, 0), (25, 100), (50, 0), (75, 100), (100, 0)])
+    add("X", 66, [(5, 0), (95, 100)], [(95, 0), (5, 100)])
+    add("Y", 66, [(0, 0), (50, 50), (100, 0)], [(50, 50), (50, 100)])
+    add("Y", 66, [(0, 0), (50, 48)], [(100, 0), (50, 48), (50, 100)])
+    add("Z", 62, [(5, 0), (95, 0), (5, 100), (95, 100)])
+    return ex
+
+
 class DigitReader:
     POINTS = 24 if LITE else 32   # fewer points = faster on a Pi
 
@@ -958,6 +1028,32 @@ class DigitReader:
                 if ok:
                     return want
         return "".join(str(d) for d in best)
+
+
+class LetterReader(DigitReader):
+    """Reads one capital letter at a time (for the name on the record board),
+    with the same point-cloud matcher as the digits."""
+
+    def __init__(self) -> None:  # noqa: super() would build the digit set too
+        self.templates: list[tuple[str, Cloud]] = []   # type: ignore[assignment]
+        for letter, strokes in _letter_examples():
+            for lean in (0.0, 0.2):
+                bent = [[(x + lean * (50 - y), y) for x, y in s] for s in strokes]
+                self.templates.append((letter, self._normalise(bent)))
+
+    def rank_letter(self, strokes: list[Stroke]) -> list[tuple[float, str]]:
+        """[(distance, letter), ...] best first."""
+        cloud = self._normalise(strokes)
+        best: dict[str, float] = {}
+        for letter, template in self.templates:
+            limit = best.get(letter, 1e9)
+            best[letter] = min(limit, self._match(cloud, template, limit))
+        xs = [x for s in strokes for x, _ in s]
+        ys = [y for s in strokes for _, y in s]
+        w, h = max(xs) - min(xs), max(ys) - min(ys)
+        if h > 0 and w / h < 0.2:
+            best["I"] *= 0.6          # a tall thin line is an I
+        return sorted((dist, letter) for letter, dist in best.items())
 
 
 # --------------------------------------------------------------------------
@@ -1346,6 +1442,12 @@ class MathsQuiz:
         self.pending_result: dict | None = None
         self.last_record: dict | None = None
         self.records_back_to = "welcome"
+        self.letter_reader: LetterReader | None = None
+        self.name_mode = "write"      # "write" letters with a finger, or "keys"
+        self.name_strokes: list[list[tuple[float, float]]] = []
+        self.name_read_job: str | None = None
+        self.name_read_token = 0
+        self.name_alternates: list[str] = []
         # Quiz clock: time counted so far, and when it last started (None = paused).
         self.clock_total = 0.0
         self.clock_since: float | None = None
@@ -1941,8 +2043,8 @@ class MathsQuiz:
 
     # ------------------------------------------------- name + record board
     def _build_name_screen(self) -> None:
-        """After the 10th question: type a name with the big on-screen keys
-        (or a keyboard) for the record board."""
+        """After the 10th question: the player writes their name one letter
+        at a time with a finger (like the answers), or uses the letter keys."""
         screen = self._new_screen("name")
         self.name_backdrop, content, self.name_sky = self._card(screen, "name")
         self.name_content = content
@@ -1950,37 +2052,195 @@ class MathsQuiz:
         content.configure(padx=22, pady=8)
         self.name_headline = tk.Label(content, text="You did it!", fg=COLORS["yellow"], bg=panel)
         self.name_headline.pack()
-        self.name_prompt = tk.Label(content, text="Type your name for the record board",
-                                    fg=COLORS["text"], bg=panel)
+        self.name_prompt = tk.Label(content, text="", fg=COLORS["text"], bg=panel)
         self.name_prompt.pack(pady=(0, 6))
         self.name_box = tk.Label(content, text="", fg=COLORS["ink"], bg=COLORS["paper"],
                                  width=NAME_MAX + 2, highlightthickness=4,
                                  highlightbackground=COLORS["blue"])
         self.name_box.pack(pady=(0, 8))
+        self.name_small_buttons: list[PillButton] = []
+        self.name_big_buttons: list[PillButton] = []
+
+        def button(parent: tk.Widget, text: str, command: Callable[[], None], color: str,
+                   small: bool = False) -> PillButton:
+            b = self._action_button(parent, text, command, color)
+            b.configure(bg=panel)
+            (self.name_small_buttons if small else self.name_big_buttons).append(b)
+            return b
+
+        # --- write mode: a pad for one letter, buttons beside it
+        self.name_write_area = tk.Frame(content, bg=panel)
+        self.name_pad = tk.Canvas(self.name_write_area, bg=COLORS["paper"],
+                                  highlightthickness=4, highlightbackground=COLORS["green"],
+                                  cursor="pencil")
+        self.name_pad.pack(side="left", padx=(0, 14))
+        self.name_pad.bind("<ButtonPress-1>", self._name_pen_down)
+        self.name_pad.bind("<B1-Motion>", self._name_pen_move)
+        self.name_pad.bind("<ButtonRelease-1>", self._name_pen_up)
+        self.name_pad.bind("<Configure>", lambda _e: self._draw_name_pad_guides())
+        side = tk.Frame(self.name_write_area, bg=panel)
+        side.pack(side="left", fill="y")
+        self.name_fix_row = tk.Frame(side, bg=panel)
+        self.name_fix_row.pack(pady=(0, 8))
+        self.name_fix_label = tk.Label(self.name_fix_row, text="", fg=COLORS["muted"], bg=panel)
+        self.name_fix_label.pack(side="left", padx=(0, 6))
+        self.name_fix_buttons = [
+            button(self.name_fix_row, " ", lambda i=i: self._fix_last_letter(i),
+                   COLORS["yellow"], small=True) for i in range(3)]
+        for row_items in ((("Space", lambda: self._press_name_key(" "), COLORS["blue"]),
+                           ("Delete", self._delete_name_letter, COLORS["pink"])),
+                          (("Skip", self._skip_name, COLORS["purple"]),
+                           ("Save", self._save_name, COLORS["green"])),
+                          (("ABC keys", lambda: self._set_name_mode("keys"), COLORS["orange"]),)):
+            line = tk.Frame(side, bg=panel)
+            line.pack(pady=(0, 8))
+            for text, command, color in row_items:
+                button(line, text, command, color).pack(side="left", padx=4)
+
+        # --- keys mode: big letter keys
+        self.name_keys_area = tk.Frame(content, bg=panel)
         self.name_keys: list[PillButton] = []
         for row in KEYBOARD_ROWS:
-            line = tk.Frame(content, bg=panel)
+            line = tk.Frame(self.name_keys_area, bg=panel)
             line.pack(pady=(0, 4))
             for letter in row:
                 key = PillButton(line, letter, lambda c=letter: self._press_name_key(c),
                                  COLORS["blue"], self.font_family, panel)
                 key.pack(side="left", padx=2)
                 self.name_keys.append(key)
-        bottom = tk.Frame(content, bg=panel)
+        bottom = tk.Frame(self.name_keys_area, bg=panel)
         bottom.pack(pady=(4, 2))
-        self.name_space = self._action_button(bottom, "Space",
-                                              lambda: self._press_name_key(" "),
-                                              COLORS["blue"])
-        self.name_delete = self._action_button(bottom, "Delete", self._delete_name_letter,
-                                               COLORS["pink"])
-        self.name_skip = self._action_button(bottom, "Skip", self._skip_name,
-                                             COLORS["purple"])
-        self.name_save = self._action_button(bottom, "Save", self._save_name,
-                                             COLORS["green"])
-        for button in (self.name_space, self.name_delete, self.name_skip, self.name_save):
-            button.configure(bg=panel)
-            button.pack(side="left", padx=4)
+        for text, command, color in (("Space", lambda: self._press_name_key(" "), COLORS["blue"]),
+                                     ("Delete", self._delete_name_letter, COLORS["pink"]),
+                                     ("Write", lambda: self._set_name_mode("write"), COLORS["orange"]),
+                                     ("Skip", self._skip_name, COLORS["purple"]),
+                                     ("Save", self._save_name, COLORS["green"])):
+            button(bottom, text, command, color).pack(side="left", padx=4)
+        self._set_name_mode("write")
+        self._show_letter_fixes([])
         self.name_backdrop.bind("<Configure>", self._on_name_resize)
+
+    def _set_name_mode(self, mode: str) -> None:
+        self.name_mode = mode
+        self._clear_name_pad()
+        if mode == "keys":
+            self.name_write_area.pack_forget()
+            self.name_keys_area.pack()
+            self.name_prompt.configure(text="Type your name for the record board")
+        else:
+            self.name_keys_area.pack_forget()
+            self.name_write_area.pack()
+            self.name_prompt.configure(
+                text="Write your name for the record board, one big letter at a time")
+        self._layout_name()
+
+    # --- writing letters with a finger
+    def _name_pen_width(self) -> float:
+        return max(5.0, 9 * self.scale)
+
+    def _draw_name_pad_guides(self) -> None:
+        pad = self.name_pad
+        pad.delete("guide")
+        w, h = pad.winfo_width(), pad.winfo_height()
+        if w < 20:
+            return
+        for y in (0.2, 0.8):
+            pad.create_line(14, h * y, w - 14, h * y, fill="#D5DCF0", dash=(6, 6), tags="guide")
+        if not self.name_strokes:
+            pad.create_text(w / 2, h / 2, text="write a letter", fill="#B9C2DE",
+                            font=self._font(15), tags=("guide", "guidetext"))
+        pad.tag_lower("guide")
+
+    def _clear_name_pad(self) -> None:
+        if self.name_read_job is not None:
+            self.root.after_cancel(self.name_read_job)
+            self.name_read_job = None
+        self.name_read_token += 1
+        self.name_strokes = []
+        self.name_pad.delete("all")
+        self._draw_name_pad_guides()
+
+    def _name_pen_down(self, event: tk.Event) -> None:
+        if self.name_read_job is not None:          # still the same letter
+            self.root.after_cancel(self.name_read_job)
+            self.name_read_job = None
+        self.name_read_token += 1
+        self.name_pad.delete("guidetext")
+        self.name_strokes.append([(event.x, event.y)])
+        r = self._name_pen_width() / 2
+        self.name_pad.create_oval(event.x - r, event.y - r, event.x + r, event.y + r,
+                                  fill=COLORS["ink"], outline="", tags="ink")
+
+    def _name_pen_move(self, event: tk.Event) -> None:
+        if not self.name_strokes:
+            return
+        stroke = self.name_strokes[-1]
+        px, py = stroke[-1]
+        if abs(event.x - px) + abs(event.y - py) < 2:
+            return
+        stroke.append((event.x, event.y))
+        self.name_pad.create_line(px, py, event.x, event.y, fill=COLORS["ink"],
+                                  width=self._name_pen_width(), capstyle=tk.ROUND, tags="ink")
+
+    def _name_pen_up(self, _event: tk.Event) -> None:
+        if self.name_strokes:
+            self.name_read_job = self.root.after(NAME_READ_DELAY_MS, self._read_name_letter)
+
+    def _read_name_letter(self) -> None:
+        self.name_read_job = None
+        strokes = [st[:] for st in self.name_strokes if st]
+        if not strokes:
+            return
+        xs = [x for st in strokes for x, _ in st]
+        ys = [y for st in strokes for _, y in st]
+        if max(max(xs) - min(xs), max(ys) - min(ys)) < 12 * self.scale:
+            self._clear_name_pad()       # just a dot or a tap
+            return
+        token = self.name_read_token
+
+        def work() -> None:
+            try:
+                if self.letter_reader is None:
+                    self.letter_reader = LetterReader()
+                ranks = self.letter_reader.rank_letter(strokes)
+                self.events.put(("letter_result", (token, [letter for _, letter in ranks[:4]])))
+            except Exception as error:  # never leave the pad stuck
+                print(f"Could not read the letter: {error}", file=sys.stderr)
+                self.events.put(("letter_result", (token, [])))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_letter_read(self, token: int, letters: list[str]) -> None:
+        if token != self.name_read_token or self.screen != "name":
+            return              # the child kept writing, or left the screen
+        self._clear_name_pad()
+        if not letters:
+            return
+        before = self.name_text
+        self._type_name_char(letters[0], auto_case=True)
+        added = self.name_text != before and len(self.name_text) > 0
+        self._show_letter_fixes(letters[1:4] if added else [])
+
+    def _show_letter_fixes(self, letters: list[str]) -> None:
+        """"Not right?" buttons with the next best guesses for the last letter."""
+        self.name_alternates = letters
+        self.name_fix_label.configure(text="Not right?" if letters else "")
+        for i, b in enumerate(self.name_fix_buttons):
+            if i < len(letters):
+                b.label = letters[i]
+                b.redraw()
+                if not b.winfo_ismapped():
+                    b.pack(side="left", padx=3)
+            else:
+                b.pack_forget()
+
+    def _fix_last_letter(self, index: int) -> None:
+        if index >= len(self.name_alternates) or not self.name_text:
+            return
+        letter = self.name_alternates[index]
+        self.name_text = self.name_text[:-1]
+        self._type_name_char(letter, auto_case=True)
+        self._show_letter_fixes([])
 
     def _on_name_resize(self, event: tk.Event) -> None:
         self.name_sky.resize(event.width, event.height)
@@ -2022,9 +2282,11 @@ class MathsQuiz:
         return "break"
 
     def _press_name_key(self, char: str) -> None:
+        self._show_letter_fixes([])
         self._type_name_char(char, auto_case=True)
 
     def _delete_name_letter(self) -> None:
+        self._show_letter_fixes([])
         if self.name_prefilled:
             self.name_text, self.name_prefilled = "", False
         else:
@@ -2044,11 +2306,13 @@ class MathsQuiz:
         }
         self.name_text = self.player_name
         self.name_prefilled = bool(self.player_name)
+        self._show_letter_fixes([])
+        self._clear_name_pad()
         self.name_headline.configure(
             text=f"You did it!  {self.score} / {QUESTION_COUNT} in {self.format_time(elapsed)}")
         self._draw_name()
         self.show_screen("name")
-        self._speak("You did it! Type your name for the record board.")
+        self._speak("You did it! Write your name for the record board.")
 
     def _save_name(self) -> None:
         if self.screen != "name" or self.pending_result is None:
@@ -2516,8 +2780,13 @@ class MathsQuiz:
         key_px = int(key_h * 0.52)
         for key in self.name_keys:
             key.resize(key_px, key_h, int(key_h * 1.18))
-        for button in (self.name_space, self.name_delete, self.name_skip, self.name_save):
+        for button in self.name_big_buttons:
             button.resize(int(key_h * 0.5), key_h)
+        for button in self.name_small_buttons:
+            button.resize(int(key_h * 0.55), int(key_h * 0.9), int(key_h * 1.0))
+        self.name_fix_label.configure(font=f(14))
+        pad_h = max(120, int(min(190 * new_scale, height * 0.4)))
+        self.name_pad.configure(width=int(pad_h * 1.45), height=pad_h)
         self.records_title.configure(font=f(28))
         self.records_sub.configure(font=f(15))
         self.records_play.resize(int(24 * new_scale), int(48 * new_scale))
@@ -3351,6 +3620,9 @@ class MathsQuiz:
             except queue.Empty:
                 break
 
+            if event_type == "letter_result":
+                self._on_letter_read(*payload)
+                continue
             if event_type == "swipe_clear":
                 self._swipe_clear(str(payload))
                 continue
