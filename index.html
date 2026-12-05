@@ -160,6 +160,7 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
 .side{display:grid;gap:10px;justify-items:center}
 .side .row{gap:8px}
 .side .pill{font-size:clamp(17px,2.6vw,23px);padding:.25em .8em}
+.tips{color:var(--muted);font-size:clamp(13px,1.8vw,15px);line-height:1.5}.tips b{color:var(--text)}
 #fixes{min-height:44px;display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:clamp(13px,1.8vw,16px)}
 #fixes .pill{font-size:clamp(18px,2.8vw,24px);padding:.15em .6em}
 .keys .krow{display:flex;justify-content:center;gap:clamp(4px,.8vw,8px)}
@@ -243,11 +244,11 @@ h1 span{display:inline-block;text-shadow:3px 5px 0 rgba(0,0,0,.45);animation:bob
       <canvas id="letterPad" aria-label="Write one letter here"></canvas>
       <div class="side">
         <div id="fixes"></div>
-        <div class="row"><button class="pill" style="--c:var(--blue)" data-k=" ">Space</button>
-          <button class="pill" style="--c:var(--pink)" data-act="del">Delete</button></div>
-        <div class="row"><button class="pill" style="--c:var(--purple)" data-act="skip">Skip</button>
+        <div class="row"><button class="pill" style="--c:var(--pink)" data-act="del">Delete</button>
           <button class="pill" style="--c:var(--green)" data-act="save">Save</button></div>
-        <button class="pill" style="--c:var(--orange)" data-act="keys">ABC keys</button>
+        <div class="row"><button class="pill" style="--c:var(--purple)" data-act="skip">Skip</button>
+          <button class="pill" style="--c:var(--orange)" data-act="keys">ABC keys</button></div>
+        <div class="tips">Draw <b>_</b> space &nbsp; <b>&#10003;</b> save<br><b>. . .</b> skip &nbsp; <b>scribble</b> delete</div>
       </div>
     </div>
     <div class="keys" id="keys" hidden></div>
@@ -974,12 +975,44 @@ lp.addEventListener("pointermove", e => {
 });
 const letterUp = e => {
   if (lDrawing !== e.pointerId) return;
-  lDrawing = null; clearTimeout(lTimer); lTimer = setTimeout(readLetter, LETTER_WAIT);
+  lDrawing = null; clearTimeout(lTimer);
+  if (Reader.isScribble(lStrokes[lStrokes.length - 1])) {   // scribble: rub out
+    const hadLetter = lStrokes.length > 1;
+    clearLetterPad(); if (!hadLetter) delName();
+    return;
+  }
+  lTimer = setTimeout(readLetter, LETTER_WAIT);
 };
+// Marks that are not letters: . . . skip, _ space, check mark save.
+function nameGesture(strokes, padW, padH) {
+  strokes = strokes.filter(s => s.length); if (!strokes.length) return null;
+  const ext = s => { const xs = s.map(p => p[0]), ys = s.map(p => p[1]); return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); };
+  const dot = Math.max(10, padH * .12);
+  if (strokes.length >= 3 && strokes.every(s => ext(s) < dot)) return "skip";
+  if (strokes.length !== 1) return null;
+  const st = strokes[0], xs = st.map(p => p[0]), ys = st.map(p => p[1]);
+  const minX = Math.min(...xs), w = Math.max(...xs) - minX, h = Math.max(...ys) - Math.min(...ys);
+  let len = 0; for (let i = 1; i < st.length; i++) len += Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]);
+  if (w >= Math.max(30, padW * .14) && h <= w * .25 && len <= w * 1.35) return "space";
+  if (st.length < 3 || Math.max(w, h) < padH * .2) return null;
+  let k = 0; for (let i = 1; i < st.length; i++) if (st[i][1] > st[k][1]) k = i;
+  if (!(k > 0 && k < st.length - 1)) return null;
+  const [sx, sy] = st[0], [bx, by] = st[k], [ex, ey] = st[st.length - 1];
+  const drop = by - sy, rise = by - ey;
+  return drop > h * .08 && rise >= drop * 1.4 && ey < sy && sx < bx && bx < ex && bx - minX < w * .55 && w > h * .35 ? "save" : null;
+}
 lp.addEventListener("pointerup", letterUp); lp.addEventListener("pointercancel", letterUp);
 function readLetter() {
   const strokes = lStrokes.filter(s => s.length);
   if (!strokes.length || screen !== "name") return;
+  const gesture = nameGesture(strokes, lp.clientWidth, lp.clientHeight);
+  if (gesture) {
+    clearLetterPad();
+    if (gesture === "space") { showFixes([]); typeName(" "); }
+    else if (gesture === "save") saveName();
+    else skipName();
+    return;
+  }
   const xs = strokes.flat().map(p => p[0]), ys = strokes.flat().map(p => p[1]);
   if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < 12) { clearLetterPad(); return; }
   const ranked = Reader.rankLetter(strokes).map(r => r[1]);

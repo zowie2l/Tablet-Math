@@ -1154,6 +1154,44 @@ def _count_turns(values: list[float], amount: float) -> int:
     return turns
 
 
+def name_gesture(strokes: list[list[tuple[float, float]]], pad_w: float,
+                 pad_h: float) -> str | None:
+    """Marks on the name pad that are not letters:
+    "skip"  three or more dots  . . .
+    "space" a flat line         _
+    "save"  a check mark        (short stroke down, long stroke up)"""
+    strokes = [st for st in strokes if st]
+    if not strokes:
+        return None
+
+    def extent(st: list[tuple[float, float]]) -> float:
+        xs, ys = [p[0] for p in st], [p[1] for p in st]
+        return max(max(xs) - min(xs), max(ys) - min(ys))
+
+    dot = max(10.0, pad_h * 0.12)
+    if len(strokes) >= 3 and all(extent(st) < dot for st in strokes):
+        return "skip"
+    if len(strokes) != 1:
+        return None
+    st = strokes[0]
+    xs, ys = [p[0] for p in st], [p[1] for p in st]
+    w, h = max(xs) - min(xs), max(ys) - min(ys)
+    length = sum(math.hypot(x2 - x1, y2 - y1) for (x1, y1), (x2, y2) in zip(st, st[1:]))
+    if w >= max(30.0, pad_w * 0.14) and h <= w * 0.25 and length <= w * 1.35:
+        return "space"
+    if len(st) < 3 or max(w, h) < pad_h * 0.2:
+        return None
+    k = max(range(len(st)), key=lambda i: st[i][1])     # lowest point
+    (sx, sy), (bx, by), (ex, ey) = st[0], st[k], st[-1]
+    if not 0 < k < len(st) - 1:
+        return None
+    drop, rise = by - sy, by - ey
+    if (drop > h * 0.08 and rise >= drop * 1.4 and ey < sy
+            and sx < bx < ex and (bx - min(xs)) < w * 0.55 and w > h * 0.35):
+        return "save"
+    return None
+
+
 def is_scribble(stroke: list[tuple[float, float]]) -> bool:
     """True for a back-and-forth scratch (to erase), False for a digit."""
     if len(stroke) < 12:
@@ -2087,15 +2125,18 @@ class MathsQuiz:
         self.name_fix_buttons = [
             button(self.name_fix_row, " ", lambda i=i: self._fix_last_letter(i),
                    COLORS["yellow"], small=True) for i in range(3)]
-        for row_items in ((("Space", lambda: self._press_name_key(" "), COLORS["blue"]),
-                           ("Delete", self._delete_name_letter, COLORS["pink"])),
-                          (("Skip", self._skip_name, COLORS["purple"]),
+        for row_items in ((("Delete", self._delete_name_letter, COLORS["pink"]),
                            ("Save", self._save_name, COLORS["green"])),
-                          (("ABC keys", lambda: self._set_name_mode("keys"), COLORS["orange"]),)):
+                          (("Skip", self._skip_name, COLORS["purple"]),
+                           ("ABC keys", lambda: self._set_name_mode("keys"), COLORS["orange"]))):
             line = tk.Frame(side, bg=panel)
             line.pack(pady=(0, 8))
             for text, command, color in row_items:
                 button(line, text, command, color).pack(side="left", padx=4)
+        self.name_tips = tk.Label(side, text="Draw   _  space     \u2713  save\n"
+                                  ". . .  skip     scribble  delete",
+                                  fg=COLORS["muted"], bg=panel, justify="left")
+        self.name_tips.pack(pady=(2, 0))
 
         # --- keys mode: big letter keys
         self.name_keys_area = tk.Frame(content, bg=panel)
@@ -2183,6 +2224,13 @@ class MathsQuiz:
                                   width=self._name_pen_width(), capstyle=tk.ROUND, tags="ink")
 
     def _name_pen_up(self, _event: tk.Event) -> None:
+        if self.name_strokes and is_scribble(self.name_strokes[-1]):
+            # Scribble: rub out the letter being written, or the last letter.
+            had_letter = len(self.name_strokes) > 1
+            self._clear_name_pad()
+            if not had_letter:
+                self._delete_name_letter()
+            return
         if self.name_strokes:
             self.name_read_job = self.root.after(NAME_READ_DELAY_MS, self._read_name_letter)
 
@@ -2190,6 +2238,18 @@ class MathsQuiz:
         self.name_read_job = None
         strokes = [st[:] for st in self.name_strokes if st]
         if not strokes:
+            return
+        gesture = name_gesture(strokes, self.name_pad.winfo_width(),
+                               self.name_pad.winfo_height())
+        if gesture is not None:
+            self._clear_name_pad()
+            if gesture == "space":
+                self._show_letter_fixes([])
+                self._type_name_char(" ")
+            elif gesture == "save":
+                self._save_name()
+            elif gesture == "skip":
+                self._skip_name()
             return
         xs = [x for st in strokes for x, _ in st]
         ys = [y for st in strokes for _, y in st]
@@ -2785,6 +2845,7 @@ class MathsQuiz:
         for button in self.name_small_buttons:
             button.resize(int(key_h * 0.55), int(key_h * 0.9), int(key_h * 1.0))
         self.name_fix_label.configure(font=f(14))
+        self.name_tips.configure(font=f(13))
         pad_h = max(120, int(min(190 * new_scale, height * 0.4)))
         self.name_pad.configure(width=int(pad_h * 1.45), height=pad_h)
         self.records_title.configure(font=f(28))

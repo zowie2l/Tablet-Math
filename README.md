@@ -19,7 +19,8 @@ pen or marker, and a friendly mascot called Zip reads the questions out loud.
 - **Record board**: after the 10th question the player writes their name with a
   finger, one capital letter at a time, like the answers (or taps **ABC keys** for big
   letter keys, or uses a keyboard). If a letter is read wrong, tap one of the
-  "Not right?" letters to swap it. The fastest 10 are shown on the board.
+  "Not right?" letters to swap it. On the pad you can also draw `_` for a space,
+  a check mark to save, three dots `. . .` to skip, and scribble to delete. The fastest 10 are shown on the board.
   The last name is filled in already, so the same child just taps Save; typing
   a new letter replaces it
 - Voice: espeak-ng on the Pi, the built-in Windows voice on a laptop
