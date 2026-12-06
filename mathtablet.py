@@ -2553,6 +2553,10 @@ class MathsQuiz:
         english = is_english(text)
         if not english:
             text = spoken_tagalog(text)
+            if self.speech_program == WINDOWS_VOICE:
+                # Windows' English voice spells "isa" out as I-S-A (like the
+                # abbreviation); written this way it says "ee-sa".
+                text = re.sub(r"\b([Ii])sa\b", lambda m: ("E" if m.group(1) == "I" else "e") + "esa", text)
         voice = VOICE_NAME_ENGLISH if english else VOICE_NAME
         key = f"{self.speech_program}|{voice}|{VOICE_SPEED}|{text}"
         path = os.path.join(VOICE_CACHE, hashlib.md5(key.encode()).hexdigest() + ".wav")
