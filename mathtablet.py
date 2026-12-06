@@ -6,6 +6,8 @@ Same as Tab.py, but:
 - there is no name entry and no record board.
 The voice speaks Tagalog with espeak-ng's Indonesian voice ("id"), which
 sounds close to Tagalog; numbers are said in Tagalog (lima, dalawampu't isa...).
+The questions themselves are asked in English ("What is 8 plus 5?") with the
+English voice.
 
 Elementary maths quiz for a Raspberry Pi touchscreen  -  "Galaxy" edition.
 
@@ -171,6 +173,12 @@ VOICE_SPEED = 140   # words per minute
 # espeak-ng has no Tagalog voice; Indonesian ("id") reads Tagalog words well.
 # Other choices: "es" (Spanish) or "" for the default English voice.
 VOICE_NAME = "id"
+VOICE_NAME_ENGLISH = ""   # voice for the questions, which are asked in English
+
+
+def is_english(text: str) -> bool:
+    """The questions are English; everything else the app says is Tagalog."""
+    return text.startswith("What is ")
 VOICE_CACHE = os.path.join(tempfile.gettempdir(), "mathquiz_voice")
 WINDOWS_VOICE = "windows-voice"   # marker: use the voice built into Windows
 WINSOUND = "winsound"             # marker: play sound with Python's winsound
@@ -2417,8 +2425,9 @@ class MathsQuiz:
 
     def _question_text(self, question: tuple[int, str, int, int]) -> str:
         first, symbol, second, _answer = question
-        spoken = {"+": "dagdag", "−": "bawas", "×": "beses", "÷": "hinati sa"}[symbol]
-        return f"Ilan ang {first} {spoken} {second}?"
+        # The question itself is asked in English; hints and the rest stay Tagalog.
+        spoken = {"+": "plus", "−": "minus", "×": "times", "÷": "divided by"}[symbol]
+        return f"What is {first} {spoken} {second}?"
 
     def _prepare_upcoming(self) -> None:
         """Pick the next question now and make its voice file in the background,
@@ -2529,18 +2538,22 @@ class MathsQuiz:
         if self.voice_stop.wait(seconds + 0.1):   # cut off on purpose
             winsound.PlaySound(None, 0)
 
-    def _voice_args(self) -> list[str]:
+    def _voice_args(self, english: bool = False) -> list[str]:
         args = ["-s", str(VOICE_SPEED)]
-        if VOICE_NAME:
-            args += ["-v", VOICE_NAME]
+        name = VOICE_NAME_ENGLISH if english else VOICE_NAME
+        if name:
+            args += ["-v", name]
         return args
 
     def _voice_file(self, text: str) -> str | None:
         """Make (or reuse) a .wav file for this sentence. None = play directly."""
         if not self.audio_player or not self.speech_program:
             return None
-        text = spoken_tagalog(text)
-        key = f"{self.speech_program}|{VOICE_NAME}|{VOICE_SPEED}|{text}"
+        english = is_english(text)
+        if not english:
+            text = spoken_tagalog(text)
+        voice = VOICE_NAME_ENGLISH if english else VOICE_NAME
+        key = f"{self.speech_program}|{voice}|{VOICE_SPEED}|{text}"
         path = os.path.join(VOICE_CACHE, hashlib.md5(key.encode()).hexdigest() + ".wav")
         if os.path.exists(path):
             return path
@@ -2555,10 +2568,11 @@ class MathsQuiz:
                 script = (
                     "Add-Type -AssemblyName System.Speech;"
                     "$v = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                    # Filipino, Indonesian or Spanish voice if one is installed.
-                    "$c = $v.GetInstalledVoices() | Where-Object { $_.Enabled -and "
-                    "$_.VoiceInfo.Culture.Name -match '^(fil|tl|id|es)' } | Select-Object -First 1;"
-                    "if ($c) { $v.SelectVoice($c.VoiceInfo.Name) };"
+                    # Tagalog: Filipino, Indonesian or Spanish voice if one is installed.
+                    + ("" if english else
+                       "$c = $v.GetInstalledVoices() | Where-Object { $_.Enabled -and "
+                       "$_.VoiceInfo.Culture.Name -match '^(fil|tl|id|es)' } | Select-Object -First 1;"
+                       "if ($c) { $v.SelectVoice($c.VoiceInfo.Name) };") +
                     f"$v.Rate = {rate};"
                     f"$v.SetOutputToWaveFile('{out}');"
                     f"$v.Speak('{quoted}');"
@@ -2569,7 +2583,7 @@ class MathsQuiz:
                                check=True, capture_output=True, timeout=30,
                                **self._quiet_flags())
             else:
-                subprocess.run([self.speech_program, *self._voice_args(), "-w", part, text],
+                subprocess.run([self.speech_program, *self._voice_args(english), "-w", part, text],
                                check=True, capture_output=True, timeout=30,
                                **self._quiet_flags())
             os.replace(part, path)
@@ -2601,7 +2615,9 @@ class MathsQuiz:
                 if wav:
                     command = [self.audio_player, "-q", wav]
                 else:
-                    command = [self.speech_program, *self._voice_args(), spoken_tagalog(text)]
+                    english = is_english(text)
+                    command = [self.speech_program, *self._voice_args(english),
+                               text if english else spoken_tagalog(text)]
                 with self.voice_lock:
                     self.voice_process = subprocess.Popen(
                         command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
