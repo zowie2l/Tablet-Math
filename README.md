@@ -27,6 +27,22 @@ pen or marker, and a friendly mascot called Zip reads the questions out loud.
 - Optional physical Start / Hint / Clear push buttons on the Pi's GPIO pins
 - Two-finger swipe to clear (multi-touch frames), touchpad swipe or Delete key on a laptop
 
+## mathtablet.py (Tagalog)
+
+A second version of the quiz for Filipino kids. Same game as `Tab.py`, but:
+
+- everything on screen and everything the voice says is in **Tagalog**
+  ("Simula", "Tulong", "Tama ba?", "Ilan ang 8 dagdag 5?"),
+- **easier hints**: the first press says how to start, the second shows the
+  counting or the first step with real numbers ("Bilangin pataas: 9, 10, 11, 12, ?",
+  "47 + 30 = 77. Ngayon, 77 + 8 = ?"); a wrong answer gets the easy hint straight away,
+- **no name entry and no record board**.
+
+Run it with `python mathtablet.py` (Windows) or `python3 mathtablet.py` (Pi).
+The voice uses espeak-ng's Indonesian voice, which reads Tagalog well, and says the
+numbers in Tagalog. On Windows install espeak-ng for this voice; without it the
+built-in English voice is used and the Tagalog sounds odd.
+
 ## Get the app
 
 - **Windows:** download `TabletMath.exe` from the
@@ -59,6 +75,7 @@ is live at `https://<your-username>.github.io/tablet-math/`.
 | File | What it does |
 |---|---|
 | `Tab.py` | The quiz app (Raspberry Pi / Windows) |
+| `mathtablet.py` | Tagalog version, easier hints, no record board |
 | `index.html` | The quiz as a web page (GitHub Pages) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Make the web page installable and work offline |
 | `.github/workflows/windows-app.yml` | Builds `TabletMath.exe` on GitHub |

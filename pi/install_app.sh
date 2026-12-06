@@ -5,6 +5,15 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$DIR")"
 chmod +x "$DIR/start_quiz.sh"
 mkdir -p "$HOME/.local/share/applications"
+TAGALOG="[Desktop Entry]
+Type=Application
+Name=Math Tablet (Tagalog)
+Comment=Math quiz sa Tagalog
+Exec=$DIR/start_quiz.sh mathtablet.py
+Icon=$ROOT/icons/icon-192.png
+Terminal=false
+Categories=Education;Game;"
+echo "$TAGALOG" > "$HOME/.local/share/applications/math-tablet-tagalog.desktop"
 ENTRY="[Desktop Entry]
 Type=Application
 Name=Tablet Math
@@ -19,5 +28,8 @@ if [ -d "$HOME/Desktop" ]; then
   chmod +x "$HOME/Desktop/tablet-math.desktop"
   # Trust it so the desktop doesn't ask every time (ignored if not supported).
   gio set "$HOME/Desktop/tablet-math.desktop" metadata::trusted true 2>/dev/null || true
+  echo "$TAGALOG" > "$HOME/Desktop/math-tablet-tagalog.desktop"
+  chmod +x "$HOME/Desktop/math-tablet-tagalog.desktop"
+  gio set "$HOME/Desktop/math-tablet-tagalog.desktop" metadata::trusted true 2>/dev/null || true
 fi
-echo "Done. Tablet Math is in the menu (Education) and on the desktop."
+echo "Done. Tablet Math and Math Tablet (Tagalog) are in the menu (Education) and on the desktop."

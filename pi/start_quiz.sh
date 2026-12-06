@@ -19,4 +19,5 @@ else
   echo "No internet: starting the version already on this Pi."
 fi
 
-exec python3 Tab.py
+# Which quiz: Tab.py (default) or mathtablet.py (Tagalog), e.g. start_quiz.sh mathtablet.py
+exec python3 "${1:-Tab.py}"
