@@ -169,7 +169,7 @@ LITE = _running_on_pi() if LITE_MODE == "auto" else bool(LITE_MODE)
 # Voice. Speech is made into a small sound file first and played with aplay:
 # it starts faster and plays more smoothly than espeak-ng opening the speaker
 # itself, and phrases that repeat are made only once.
-VOICE_SPEED = 130   # words per minute (a bit slow, easier for kids to follow)
+VOICE_SPEED = 110   # words per minute (a bit slow, easier for kids to follow)
 # espeak-ng has no Tagalog voice; Indonesian ("id") reads Tagalog words well.
 # Other choices: "es" (Spanish) or "" for the default English voice.
 # "+f3" makes it a female voice (other female voices: +f1, +f2, +f4, +f5).
