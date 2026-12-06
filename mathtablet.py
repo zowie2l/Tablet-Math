@@ -169,11 +169,12 @@ LITE = _running_on_pi() if LITE_MODE == "auto" else bool(LITE_MODE)
 # Voice. Speech is made into a small sound file first and played with aplay:
 # it starts faster and plays more smoothly than espeak-ng opening the speaker
 # itself, and phrases that repeat are made only once.
-VOICE_SPEED = 140   # words per minute
+VOICE_SPEED = 130   # words per minute (a bit slow, easier for kids to follow)
 # espeak-ng has no Tagalog voice; Indonesian ("id") reads Tagalog words well.
 # Other choices: "es" (Spanish) or "" for the default English voice.
-VOICE_NAME = "id"
-VOICE_NAME_ENGLISH = ""   # voice for the questions, which are asked in English
+# "+f3" makes it a female voice (other female voices: +f1, +f2, +f4, +f5).
+VOICE_NAME = "id+f3"
+VOICE_NAME_ENGLISH = "en-us+f3"   # voice for the questions, which are asked in English
 
 
 def is_english(text: str) -> bool:
@@ -2568,10 +2569,13 @@ class MathsQuiz:
                 script = (
                     "Add-Type -AssemblyName System.Speech;"
                     "$v = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                    # Tagalog: Filipino, Indonesian or Spanish voice if one is installed.
+                    # A female voice (Windows' Zira); for Tagalog a Filipino,
+                    # Indonesian or Spanish voice if one is installed.
+                    "try { $v.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female) } catch {};"
                     + ("" if english else
                        "$c = $v.GetInstalledVoices() | Where-Object { $_.Enabled -and "
-                       "$_.VoiceInfo.Culture.Name -match '^(fil|tl|id|es)' } | Select-Object -First 1;"
+                       "$_.VoiceInfo.Culture.Name -match '^(fil|tl|id|es)' } | "
+                       "Sort-Object { $_.VoiceInfo.Gender -ne 'Female' } | Select-Object -First 1;"
                        "if ($c) { $v.SelectVoice($c.VoiceInfo.Name) };") +
                     f"$v.Rate = {rate};"
                     f"$v.SetOutputToWaveFile('{out}');"
