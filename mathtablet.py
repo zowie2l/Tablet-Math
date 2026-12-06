@@ -2407,13 +2407,20 @@ class MathsQuiz:
         radius = 28 * self.scale
         round_rect(canvas, 4, 4, width - 8, height - 8, radius,
                    fill=COLORS["panel"], outline=color, width=4, tags="countdown")
+        word = not label.isdigit()          # "Tara!" needs a wider circle than 3, 2, 1
         r = min(height * 0.42, width * 0.3)
         cx, cy = width / 2, height / 2
-        canvas.create_oval(cx - r, cy - r + 4, cx + r, cy + r + 4,
+        size = int(r * 1.3)
+        rx = r
+        if word:   # big word, and the circle stretches sideways around it
+            size = int(r * 0.85)
+            while size > 10 and text_width(self.font_family, size, label) > width * 0.8:
+                size -= 2
+            rx = max(r, text_width(self.font_family, size, label) / 2 + r * 0.5)
+        canvas.create_oval(cx - rx, cy - r + 4, cx + rx, cy + r + 4,
                            fill=mix(color, "#000000", 0.45), outline="", tags="countdown")
-        canvas.create_oval(cx - r, cy - r, cx + r, cy + r,
+        canvas.create_oval(cx - rx, cy - r, cx + rx, cy + r,
                            fill=color, outline="", tags="countdown")
-        size = int(r * (0.9 if label == "Go!" else 1.3))
         canvas.create_text(cx, cy, text=label, font=get_font(self.font_family, size),
                            fill=COLORS["background"], tags="countdown")
 
